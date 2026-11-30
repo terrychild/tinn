@@ -5,7 +5,7 @@
 Slice hmac(Memory* mem, HashAlgorithm hash_algorithm, Slice key, Slice message) {
     ScratchMemory scratch = scratchMemory(mem);
 
-    Size block_len = hash_block_length[hash_algorithm];
+    Size block_len = hashes[hash_algorithm].block_length;
     if (key.length > block_len) {
         key = hash(scratch.mem, hash_algorithm, key);
     }

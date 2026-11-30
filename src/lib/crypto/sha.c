@@ -9,78 +9,58 @@
 #include "lib/maths/minmax.h"
 #include "lib/maths/bigint.h"
 
-typedef void (*Compression_32)(U32*, const U8*);
-typedef void (*Compression_64)(U64*, const U8*);
+typedef struct Context Context;
 
-static void md_32(U32* hash, Reader reader, Size block_len, Compression_32 compression) {
-    ScratchMemory scratch = scratchMemory(NULL);
-    U8* block = allocate(scratch.mem, block_len);
+typedef void (*Compression)(void*, const U8*);
 
-    // data
-    Size total_bytes = 0;
-    Size bytes_written = 0;
+struct Context {
+    void* hash;
+    Size hash_len;
+    U8* block;
+    Size block_len;
+    Size total_bytes;
+    Size bytes_written;
+    Compression compression;
+};
+
+static void add(Context* context, Slice source) {
+    Reader reader = readerFromSlice(source);
     while (!readerEnd(&reader)) {
-        Slice slice = readSlice(&reader, block_len - bytes_written);
-        memcpy(block + bytes_written, slice.start, slice.length);
-        total_bytes += slice.length;
-        bytes_written += slice.length;
-        if (bytes_written == block_len) {
-            compression(hash, block);
-            bytes_written = 0;
+        Slice slice = readSlice(&reader, context->block_len - context->bytes_written);
+        memcpy(context->block + context->bytes_written, slice.start, slice.length);
+        context->total_bytes += slice.length;
+        context->bytes_written += slice.length;
+        if (context->bytes_written == context->block_len) {
+            context->compression(context->hash, context->block);
+            context->bytes_written = 0;
         }
     }
-
-    // padding
-    memset(block + bytes_written, 0x80, 1);
-    int padding_bytes = block_len - bytes_written - 9;
-    if (padding_bytes >= 0) {
-        memset(block + (bytes_written + 1), 0, padding_bytes);
-    } else {
-        memset(block + (bytes_written + 1), 0, block_len - bytes_written - 1);
-        compression(hash, block);
-        memset(block, 0, block_len - 8);
-    }
-    toBE64(block + block_len - 8, total_bytes * 8);
-    compression(hash, block);
-
-    scratchRelease(scratch);
 }
 
-static void md_64(U64* hash, Reader reader, Size block_len, Compression_64 compression) {
-    ScratchMemory scratch = scratchMemory(NULL);
-    U8* block = allocate(scratch.mem, block_len);
-
-    // data
-    Size total_bytes = 0;
-    Size bytes_written = 0;
-    while (!readerEnd(&reader)) {
-        Slice slice = readSlice(&reader, block_len - bytes_written);
-        memcpy(block + bytes_written, slice.start, slice.length);
-        total_bytes += slice.length;
-        bytes_written += slice.length;
-        if (bytes_written == block_len) {
-            compression(hash, block);
-            bytes_written = 0;
-        }
-    }
-
-    // padding
-    memset(block + bytes_written, 0x80, 1);
-    int padding_bytes = block_len - bytes_written - 17;
+static void end(Context* context) {
+    Size length_bytes = context->block_len / 8;
+    memset(context->block + context->bytes_written, 0x80, 1);
+    int padding_bytes = context->block_len - context->bytes_written - length_bytes - 1;
     if (padding_bytes >= 0) {
-        memset(block + (bytes_written + 1), 0, padding_bytes);
+        memset(context->block + (context->bytes_written + 1), 0, padding_bytes);
     } else {
-        memset(block + (bytes_written + 1), 0, block_len - bytes_written - 1);
-        compression(hash, block);
-        memset(block, 0, block_len - 16);
+        memset(context->block + (context->bytes_written + 1), 0, context->block_len - context->bytes_written - 1);
+        context->compression(context->hash, context->block);
+        memset(context->block, 0, context->block_len - length_bytes);
     }
-    toBE128(block + block_len - 16, biMul(scratch.mem, total_bytes, 8));
-    compression(hash, block);
-
-    scratchRelease(scratch);
+    if (length_bytes == 8) {
+        toBE64(context->block + context->block_len - length_bytes, context->total_bytes * 8);
+    } else {
+        ScratchMemory scratch = scratchMemory(NULL);
+        toBE128(context->block + context->block_len - length_bytes, biMul(scratch.mem, context->total_bytes, 8));
+        scratchRelease(scratch);
+    }
+    context->compression(context->hash, context->block);
 }
 
-static void sha_1_Compression(U32 hash[5], const U8 source[64]) {
+static void sha_1_compression(void* hash_ptr, const U8 source[64]) {
+    U32* hash = hash_ptr;
+
     // build schedule
     U32 w[80];
     for (int i=0; i<16; i++) {
@@ -141,7 +121,9 @@ static U32 sha_256_k[] = {
    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 };
 
-static void sha_2_256_Compression(U32 hash[8], const U8 source[64]) {
+static void sha_2_256_compression(void* hash_ptr, const U8 source[64]) {
+    U32* hash = hash_ptr;
+
     // build schedule
     U32 w[64];
     for (int i=0; i<16; i++) {
@@ -213,7 +195,9 @@ static U64 sha_512_k[] = {
     0x431d67c49c100d4c, 0x4cc5d4becb3e42b6, 0x597f299cfc657e2a, 0x5fcb6fab3ad6faec, 0x6c44198c4a475817
 };
 
-static void sha_2_512_Compression(U64 hash[8], const U8 source[128]) {
+static void sha_2_512_compression(void* hash_ptr, const U8 source[128]) {
+    U64* hash = hash_ptr;
+
     // build schedule
     U64 w[80];
     for (int i=0; i<16; i++) {
@@ -266,61 +250,114 @@ static void sha_2_512_Compression(U64 hash[8], const U8 source[128]) {
     hash[7] += h;
 }
 
-Slice sha_1(Memory* mem, const Slice source) {
-    U32 hash[5] = { 0x67452301,	0xEFCDAB89,	0x98BADCFE,	0x10325476,	0xC3D2E1F0 };
-    md_32(hash, readerFromSlice(source), 64, sha_1_Compression);
-
-    U8* dest = allocate(mem, 20);
-    for (int i=0; i<5; i++) {
+static Slice export_32(Memory* mem, Context* context) {
+    U32* hash = context->hash;
+    int ints = context->hash_len / 4;
+    U8* dest = allocate(mem, context->hash_len);
+    for (int i=0; i<ints; i++) {
         toBE32(dest + (i*4), hash[i]);
     }
-    return sliceNew(dest, 20);
+    return sliceNew(dest, context->hash_len);
 }
-
-Slice sha_2_224(Memory* mem, const Slice source) {
-    U32 hash[8] = { 0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4 };
-    md_32(hash, readerFromSlice(source), 64, sha_2_256_Compression);
-
-    U8* dest = allocate(mem, 28);
-    for (int i=0; i<7; i++) {
-        toBE32(dest + (i*4), hash[i]);
-    }
-    return sliceNew(dest, 28);
-}
-Slice sha_2_256(Memory* mem, const Slice source) {
-    U32 hash[8] = { 0x6a09e667,	0xbb67ae85,	0x3c6ef372,	0xa54ff53a,	0x510e527f,	0x9b05688c,	0x1f83d9ab,	0x5be0cd19 };
-    md_32(hash, readerFromSlice(source), 64, sha_2_256_Compression);
-
-    U8* dest = allocate(mem, 32);
-    for (int i=0; i<8; i++) {
-        toBE32(dest + (i*4), hash[i]);
-    }
-    return sliceNew(dest, 32);
-}
-Slice sha_2_384(Memory* mem, const Slice source) {
-    U64 hash[8] = {
-        0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17, 0x152fecd8f70e5939,
-        0x67332667ffc00b31, 0x8eb44a8768581511, 0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4
-    };
-    md_64(hash, readerFromSlice(source), 128, sha_2_512_Compression);
-
-    U8* dest = allocate(mem, 48);
-    for (int i=0; i<6; i++) {
+static Slice export_64(Memory* mem, Context* context) {
+    U64* hash = context->hash;
+    int ints = context->hash_len / 8;
+    U8* dest = allocate(mem, context->hash_len);
+    for (int i=0; i<ints; i++) {
         toBE64(dest + (i*8), hash[i]);
     }
-    return sliceNew(dest, 48);
+    return sliceNew(dest, context->hash_len);
 }
-Slice sha_2_512(Memory* mem, const Slice source) {
-    U64 hash[8] = {
-        0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1,
-        0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179
-    };
-    md_64(hash, readerFromSlice(source), 128, sha_2_512_Compression);
 
-    U8* dest = allocate(mem, 64);
-    for (int i=0; i<8; i++) {
-        toBE64(dest + (i*8), hash[i]);
-    }
-    return sliceNew(dest, 64);
+typedef struct {
+    Size word_size;
+    Size word_count;
+    union {
+        const U32* u32;
+        const U64* u64;
+    } hash;
+    Size hash_length;
+    Size block_length;
+    Compression compression;
+} ShaDef;
+
+static const ShaDef sha_defs[] = {
+    [SHA_1] = {
+        .word_size = 4,
+        .word_count = 5,
+        .hash.u32 = (const U32[]) {
+            0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0
+        },
+        .hash_length = 20,
+        .block_length = 64,
+        .compression = sha_1_compression,
+    },
+    [SHA_2_224] = {
+        .word_size = 4,
+        .word_count = 8,
+        .hash.u32 = (const U32[]) {
+            0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939,
+            0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4
+        },
+        .hash_length = 28,
+        .block_length = 64,
+        .compression = sha_2_256_compression,
+    },
+    [SHA_2_256] = {
+        .word_size = 4,
+        .word_count = 8,
+        .hash.u32 = (const U32[]) {
+            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+        },
+        .hash_length = 32,
+        .block_length = 64,
+        .compression = sha_2_256_compression,
+    },
+    [SHA_2_384] = {
+        .word_size = 8,
+        .word_count = 8,
+        .hash.u64 = (const U64[]) {
+            0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17, 0x152fecd8f70e5939,
+            0x67332667ffc00b31, 0x8eb44a8768581511, 0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4
+        },
+        .hash_length = 48,
+        .block_length = 128,
+        .compression = sha_2_512_compression,
+    },
+    [SHA_2_512] = {
+        .word_size = 8,
+        .word_count = 8,
+        .hash.u64 = (const U64[]) {
+            0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1,
+            0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179
+        },
+        .hash_length = 64,
+        .block_length = 128,
+        .compression = sha_2_512_compression,
+    },
+};
+
+Slice sha(Memory* mem, HashAlgorithm algorithm, const Slice source) {
+    ScratchMemory scratch = scratchMemory(mem);
+
+    ShaDef def = sha_defs[algorithm];
+    Context context = {
+        .hash = allocate(scratch.mem, def.word_size * def.word_count),
+        .hash_len = def.hash_length,
+        .block = allocate(scratch.mem, def.block_length),
+        .block_len = def.block_length,
+        .total_bytes = 0,
+        .bytes_written = 0,
+        .compression = def.compression,
+    };
+
+    memcpy(context.hash, def.word_size == 4 ? (void*)def.hash.u32 : (void*)def.hash.u64, def.word_size * def.word_count);
+    add(&context, source);
+    end(&context);
+    Slice rv = def.word_size == 4 ? export_32(mem, &context) : export_64(mem, &context);
+
+    scratchRelease(scratch);
+    return rv;
 }
 

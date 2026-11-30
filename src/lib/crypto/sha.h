@@ -2,12 +2,8 @@
 #define LIB_CRYPTO_SHA_H
 
 #include "lib/types.h"
+#include "lib/crypto/hash.h"
 
-Slice sha_1(Memory* mem, Slice source);
-
-Slice sha_2_224(Memory* mem, Slice source);
-Slice sha_2_256(Memory* mem, Slice source);
-Slice sha_2_384(Memory* mem, Slice source);
-Slice sha_2_512(Memory* mem, Slice source);
+Slice sha(Memory* mem, HashAlgorithm algorithm, const Slice source);
 
 #endif

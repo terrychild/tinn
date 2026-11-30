@@ -36,7 +36,7 @@ static Slice hkdfExpandLabel(Memory* mem, HashAlgorithm hash_algorithm, const Sl
 
 static Slice deriveSecret(Memory* mem, HashAlgorithm hash_algorithm, const Slice secret, const char* label, const Slice messages) {
     ScratchMemory scratch = scratchMemory(mem);
-    Slice new_secret = hkdfExpandLabel(mem, hash_algorithm, secret, label, hash(scratch.mem, hash_algorithm, messages), hash_length[hash_algorithm]);
+    Slice new_secret = hkdfExpandLabel(mem, hash_algorithm, secret, label, hash(scratch.mem, hash_algorithm, messages), hashes[hash_algorithm].length);
     scratchRelease(scratch);
     return new_secret;
 }
@@ -660,11 +660,11 @@ static void decodeClientHello(Connection* conn, Slice client_hello, Slice messag
     DEBUG("handshake secret");
     hexDump(handshake_secret);
 
-    Slice server_handshake_traffic_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, handshake_secret, "s hs traffic", hello_hash, hash_length[SHA_2_384]);
+    Slice server_handshake_traffic_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, handshake_secret, "s hs traffic", hello_hash, hashes[SHA_2_384].length);
     DEBUG("server handshake traffic secret");
     hexDump(server_handshake_traffic_secret);
 
-    Slice client_handshake_traffic_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, handshake_secret, "c hs traffic", hello_hash, hash_length[SHA_2_384]);
+    Slice client_handshake_traffic_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, handshake_secret, "c hs traffic", hello_hash, hashes[SHA_2_384].length);
     DEBUG("client handshake traffic secret");
     hexDump(client_handshake_traffic_secret);
 

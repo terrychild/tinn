@@ -11,9 +11,24 @@ typedef enum {
     SHA_2_512
 } HashAlgorithm;
 
-extern const Size hash_length[];
-extern const Size hash_block_length[];
+typedef struct {
+    Size length;
+    Size block_length;
+} HashDef;
 
-Slice hash(Memory* mem, HashAlgorithm hash, Slice source);
+extern const HashDef hashes[];
+
+typedef struct {
+    HashAlgorithm algorithum;
+} Hash;
+
+
+
+Slice hash(Memory* mem, HashAlgorithm algorithum, Slice source);
+
+Hash* hashNew(Memory* mem, HashAlgorithm algorithum);
+void hashAdd(Hash* context, Slice source);
+Slice hashEnd(Memory* mem, Hash* context);
+Slice hashPeek(Memory* mem, Hash* context);
 
 #endif
