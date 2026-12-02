@@ -18,15 +18,11 @@ typedef struct {
 
 extern const HashDef hashes[];
 
-typedef struct {
-    HashAlgorithm algorithum;
-} Hash;
+typedef struct Hash Hash;
 
+Slice hash(Memory* mem, HashAlgorithm algorithm, Slice source);
 
-
-Slice hash(Memory* mem, HashAlgorithm algorithum, Slice source);
-
-Hash* hashNew(Memory* mem, HashAlgorithm algorithum);
+Hash* hashNew(Memory* mem, HashAlgorithm algorithm);
 void hashAdd(Hash* context, Slice source);
 Slice hashEnd(Memory* mem, Hash* context);
 Slice hashPeek(Memory* mem, Hash* context);

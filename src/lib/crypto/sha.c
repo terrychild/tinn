@@ -9,50 +9,50 @@
 #include "lib/maths/minmax.h"
 #include "lib/maths/bigint.h"
 
-typedef struct Context Context;
-
 typedef void (*Compression)(void*, const U8*);
 
-struct Context {
+struct Sha {
+    Size word_size;
+    Size word_count;
     void* hash;
-    Size hash_len;
+    Size hash_length;
     U8* block;
-    Size block_len;
+    Size block_length;
     Size total_bytes;
     Size bytes_written;
     Compression compression;
 };
 
-static void add(Context* context, Slice source) {
+static void add(Sha* context, Slice source) {
     Reader reader = readerFromSlice(source);
     while (!readerEnd(&reader)) {
-        Slice slice = readSlice(&reader, context->block_len - context->bytes_written);
+        Slice slice = readSlice(&reader, context->block_length - context->bytes_written);
         memcpy(context->block + context->bytes_written, slice.start, slice.length);
         context->total_bytes += slice.length;
         context->bytes_written += slice.length;
-        if (context->bytes_written == context->block_len) {
+        if (context->bytes_written == context->block_length) {
             context->compression(context->hash, context->block);
             context->bytes_written = 0;
         }
     }
 }
 
-static void end(Context* context) {
-    Size length_bytes = context->block_len / 8;
+static void end(Sha* context) {
+    Size length_bytes = context->block_length / 8;
     memset(context->block + context->bytes_written, 0x80, 1);
-    int padding_bytes = context->block_len - context->bytes_written - length_bytes - 1;
+    int padding_bytes = context->block_length - context->bytes_written - length_bytes - 1;
     if (padding_bytes >= 0) {
         memset(context->block + (context->bytes_written + 1), 0, padding_bytes);
     } else {
-        memset(context->block + (context->bytes_written + 1), 0, context->block_len - context->bytes_written - 1);
+        memset(context->block + (context->bytes_written + 1), 0, context->block_length - context->bytes_written - 1);
         context->compression(context->hash, context->block);
-        memset(context->block, 0, context->block_len - length_bytes);
+        memset(context->block, 0, context->block_length - length_bytes);
     }
     if (length_bytes == 8) {
-        toBE64(context->block + context->block_len - length_bytes, context->total_bytes * 8);
+        toBE64(context->block + context->block_length - length_bytes, context->total_bytes * 8);
     } else {
         ScratchMemory scratch = scratchMemory(NULL);
-        toBE128(context->block + context->block_len - length_bytes, biMul(scratch.mem, context->total_bytes, 8));
+        toBE128(context->block + context->block_length - length_bytes, biMul(scratch.mem, context->total_bytes, 8));
         scratchRelease(scratch);
     }
     context->compression(context->hash, context->block);
@@ -250,23 +250,23 @@ static void sha_2_512_compression(void* hash_ptr, const U8 source[128]) {
     hash[7] += h;
 }
 
-static Slice export_32(Memory* mem, Context* context) {
+static Slice export_32(Memory* mem, Sha* context) {
     U32* hash = context->hash;
-    int ints = context->hash_len / 4;
-    U8* dest = allocate(mem, context->hash_len);
+    int ints = context->hash_length / 4;
+    U8* dest = allocate(mem, context->hash_length);
     for (int i=0; i<ints; i++) {
         toBE32(dest + (i*4), hash[i]);
     }
-    return sliceNew(dest, context->hash_len);
+    return sliceNew(dest, context->hash_length);
 }
-static Slice export_64(Memory* mem, Context* context) {
+static Slice export_64(Memory* mem, Sha* context) {
     U64* hash = context->hash;
-    int ints = context->hash_len / 8;
-    U8* dest = allocate(mem, context->hash_len);
+    int ints = context->hash_length / 8;
+    U8* dest = allocate(mem, context->hash_length);
     for (int i=0; i<ints; i++) {
         toBE64(dest + (i*8), hash[i]);
     }
-    return sliceNew(dest, context->hash_len);
+    return sliceNew(dest, context->hash_length);
 }
 
 typedef struct {
@@ -338,26 +338,59 @@ static const ShaDef sha_defs[] = {
     },
 };
 
+static void setContext(Memory* mem, Sha* context, HashAlgorithm algorithm) {
+    ShaDef def = sha_defs[algorithm];
+
+    context->word_size = def.word_size;
+    context->word_count = def.word_count;
+    context->hash = allocate(mem, def.word_size * def.word_count);
+    context->hash_length = def.hash_length;
+    context->block = allocate(mem, def.block_length);
+    context->block_length = def.block_length;
+    context->total_bytes = 0;
+    context->bytes_written = 0;
+    context->compression = def.compression;
+
+    memcpy(context->hash, context->word_size == 4 ? (void*)def.hash.u32 : (void*)def.hash.u64, def.word_size * def.word_count);
+}
+
 Slice sha(Memory* mem, HashAlgorithm algorithm, const Slice source) {
     ScratchMemory scratch = scratchMemory(mem);
 
-    ShaDef def = sha_defs[algorithm];
-    Context context = {
-        .hash = allocate(scratch.mem, def.word_size * def.word_count),
-        .hash_len = def.hash_length,
-        .block = allocate(scratch.mem, def.block_length),
-        .block_len = def.block_length,
-        .total_bytes = 0,
-        .bytes_written = 0,
-        .compression = def.compression,
-    };
-
-    memcpy(context.hash, def.word_size == 4 ? (void*)def.hash.u32 : (void*)def.hash.u64, def.word_size * def.word_count);
+    Sha context;
+    setContext(scratch.mem, &context, algorithm);
     add(&context, source);
     end(&context);
-    Slice rv = def.word_size == 4 ? export_32(mem, &context) : export_64(mem, &context);
+    Slice rv = context.word_size == 4 ? export_32(mem, &context) : export_64(mem, &context);
 
     scratchRelease(scratch);
     return rv;
 }
 
+Sha* shaNew(Memory* mem, HashAlgorithm algorithm) {
+    Sha* context = allocate(mem, sizeof(Sha));
+    setContext(mem, context, algorithm);
+
+    return context;
+}
+void shaAdd(Sha* context, Slice source) {
+    add(context, source);
+}
+Slice shaEnd(Memory* mem, Sha* context) {
+    end(context);
+    return context->word_size == 4 ? export_32(mem, context) : export_64(mem, context);
+}
+Slice shaPeek(Memory* mem, Sha* context) {
+    ScratchMemory scratch = scratchMemory(mem);
+
+    Sha copy = *context;
+    copy.hash = allocate(mem, copy.word_size * copy.word_count);
+    memcpy(copy.hash, context->hash, copy.word_size * copy.word_count);
+    copy.block = allocate(mem, copy.block_length);
+    memcpy(copy.block, context->block, copy.block_length);
+    end(&copy);
+    Slice rv = copy.word_size == 4 ? export_32(mem, &copy) : export_64(mem, &copy);
+
+    scratchRelease(scratch);
+    return rv;
+}

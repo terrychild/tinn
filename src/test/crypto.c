@@ -108,6 +108,15 @@ void testCrypto() {
     the_hash = hash(mem, SHA_2_512, sliceFromStr(""));
     expect("SHA-512, empty string", the_hash, sliceFromHex(mem, "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"));
 
+    Hash* hash_context = hashNew(mem, SHA_2_512);
+    hashAdd(hash_context, sliceFromStr("a"));
+    hashAdd(hash_context, sliceFromStr("b"));
+    the_hash = hashPeek(mem, hash_context);
+    expect("SHA-512, ab (peek)", the_hash, sliceFromHex(mem, "2d408a0717ec188158278a796c689044361dc6fdde28d6f04973b80896e1823975cdbf12eb63f9e0591328ee235d80e9b5bf1aa6a44f4617ff3caf6400eb172d"));
+    hashAdd(hash_context, sliceFromStr("c"));
+    the_hash = hashEnd(mem, hash_context);
+    expect("SHA-512, abc (in stages)", the_hash, sliceFromHex(mem, "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"));
+
     the_hash = hmac(mem, SHA_2_224, sliceFromHex(mem, "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"), sliceFromStr("Hi There"));
     expect("HMAC-SHA-224, hi there", the_hash, sliceFromHex(mem, "896fb1128abbdf196832107cd49df33f47b4b1169912ba4f53684b22"));
     the_hash = hmac(mem, SHA_2_224, sliceFromHex(mem, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), sliceFromStr("This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm."));
