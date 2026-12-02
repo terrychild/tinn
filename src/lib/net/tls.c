@@ -168,6 +168,7 @@ typedef struct {
     Slice server_public_key_encoded;
     BigInt* shared_secret;
 
+    Slice server_secret;
     Slice server_key;
     Slice server_iv;
     U64 records_sent;
@@ -185,6 +186,9 @@ typedef struct {
     ServerOutbound server;
     Memory* exchange_mem;
     ConnectionStatus status;
+
+    Hash* transcript_hash;
+
     Handshake handshake;
 } Connection;
 
@@ -281,15 +285,18 @@ static void sendServerExtensions(Connection* conn) {
     // update sizes
     bufSetBE24(buf, handshake_size_offset, buf->length - handshake_size_offset - 3);
 
+    // update transcript hash
+    hashAdd(conn->transcript_hash, bufAsSlice(buf));
+
     // content type
     bufAppendBE8(buf, HANDSHAKE);
 
     sendEncryptedRecord(conn, bufAsSlice(buf));
 }
 
-// certificate
+// certificates
 static void sendCertificates(Connection* conn) {
-     Buffer* buf = bufNew(conn->exchange_mem, KiB(4));
+    Buffer* buf = bufNew(conn->exchange_mem, KiB(4));
 
     // handshake header
     bufAppendBE8(buf, CERTIFICATE);
@@ -312,6 +319,54 @@ static void sendCertificates(Connection* conn) {
     // update sizes
     bufSetBE24(buf, handshake_size_offset, buf->length - handshake_size_offset - 3);
     bufSetBE24(buf, certificates_size_offset, buf->length - certificates_size_offset - 3);
+
+    // update transcript hash
+    hashAdd(conn->transcript_hash, bufAsSlice(buf));
+
+    // content type
+    bufAppendBE8(buf, HANDSHAKE);
+
+    sendEncryptedRecord(conn, bufAsSlice(buf));
+
+    // === certificate verify ===
+    buf = bufNew(conn->exchange_mem, KiB(4));
+
+    // handshake header
+    bufAppendBE8(buf, CERTIFICATE_VERIFY);
+    handshake_size_offset = bufReserve(buf, 3);
+
+    // signature TODO: actually sign the transcript hash
+    bufAppendHex(buf, "080401005cbb24c0409332daa920bbabbdb9bd50170be49cfbe0a4107fca6ffb1068e65f969e6de7d4f9e56038d67c69c031403a7a7c0bcc8683e65721a0c72cc6634019ad1d3ad265a812615ba36380372084f5daec7e63d3f4933f27227419a611034644dcdbc7be3e74ffac473faaadde8c2fc65f3265773e7e62de33861fa705d19c506e896c8d82f5bcf35fece259b71538115e9c8cfba62e49bb8474f58587b11b8ae317c633e9c76c791d466284ad9c4ff735a6d2e963b59bbca440a307091a1b4e46bcc7a2f9fb2f1c898ecb19918be4121d7e8ed04cd50c9a59e987980107bbbf299c232e7fdbe10a4cfdae5c891c96afdff94b54ccd2bc19d3cdaa6644859c");
+
+    // update sizes
+    bufSetBE24(buf, handshake_size_offset, buf->length - handshake_size_offset - 3);
+
+    // update transcript hash
+    hashAdd(conn->transcript_hash, bufAsSlice(buf));
+
+    // content type
+    bufAppendBE8(buf, HANDSHAKE);
+
+    sendEncryptedRecord(conn, bufAsSlice(buf));
+}
+
+// server handshake finished
+static void sendServerHandshakeFinished(Connection* conn) {
+    Buffer* buf = bufNew(conn->exchange_mem, KiB(4));
+
+    // handshake header
+    bufAppendBE8(buf, FINISHED);
+    Size handshake_size_offset = bufReserve(buf, 3);
+
+    // Verify data
+    Slice finished_key = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, conn->handshake.server_secret, "finished", sliceFromStr(""), hashes[SHA_2_384].length);
+    bufAppend(buf, hmac(conn->exchange_mem, SHA_2_384, finished_key, hashPeek(conn->exchange_mem, conn->transcript_hash)));
+
+    // update sizes
+    bufSetBE24(buf, handshake_size_offset, buf->length - handshake_size_offset - 3);
+
+    // update transcript hash
+    hashAdd(conn->transcript_hash, bufAsSlice(buf));
 
     // content type
     bufAppendBE8(buf, HANDSHAKE);
@@ -640,10 +695,10 @@ static void decodeClientHello(Connection* conn, Slice client_hello, Slice messag
     Slice server_hello = sendServerHello(conn);
 
     // compute key stuff
-    Buffer* both_hellos = bufNew(conn->exchange_mem, client_hello.length + server_hello.length);
-    bufAppend(both_hellos, client_hello);
-    bufAppend(both_hellos, server_hello);
-    Slice hello_hash = hash(conn->exchange_mem, SHA_2_384, bufAsSlice(both_hellos));
+    conn->transcript_hash = hashNew(conn->exchange_mem, SHA_2_384);
+    hashAdd(conn->transcript_hash, client_hello);
+    hashAdd(conn->transcript_hash, server_hello);
+    Slice hello_hash = hashPeek(conn->exchange_mem, conn->transcript_hash);
     DEBUG("Hello hash");
     hexDump(hello_hash);
 
@@ -660,19 +715,19 @@ static void decodeClientHello(Connection* conn, Slice client_hello, Slice messag
     DEBUG("handshake secret");
     hexDump(handshake_secret);
 
-    Slice server_handshake_traffic_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, handshake_secret, "s hs traffic", hello_hash, hashes[SHA_2_384].length);
+    conn->handshake.server_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, handshake_secret, "s hs traffic", hello_hash, hashes[SHA_2_384].length);
     DEBUG("server handshake traffic secret");
-    hexDump(server_handshake_traffic_secret);
+    hexDump(conn->handshake.server_secret);
 
     Slice client_handshake_traffic_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, handshake_secret, "c hs traffic", hello_hash, hashes[SHA_2_384].length);
     DEBUG("client handshake traffic secret");
     hexDump(client_handshake_traffic_secret);
 
-    conn->handshake.server_key = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, server_handshake_traffic_secret, "key", sliceFromStr(""), 32);
+    conn->handshake.server_key = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, conn->handshake.server_secret, "key", sliceFromStr(""), 32);
     DEBUG("server handshake key");
     hexDump(conn->handshake.server_key);
 
-    conn->handshake.server_iv = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, server_handshake_traffic_secret, "iv", sliceFromStr(""), 12);
+    conn->handshake.server_iv = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, conn->handshake.server_secret, "iv", sliceFromStr(""), 12);
     DEBUG("server handshake iv");
     hexDump(conn->handshake.server_iv);
     conn->handshake.records_sent = 0;
@@ -689,6 +744,46 @@ static void decodeClientHello(Connection* conn, Slice client_hello, Slice messag
     sendChangeCipherSpec(conn);
     sendServerExtensions(conn);
     sendCertificates(conn);
+    sendServerHandshakeFinished(conn);
+
+    // compute application traffic secrets
+    derived_secret = deriveSecret(conn->exchange_mem, SHA_2_384, handshake_secret, "derived", sliceFromStr(""));
+    DEBUG("derived_secret");
+    hexDump(derived_secret);
+
+    Slice master_secret = hkdfExtract(conn->exchange_mem, SHA_2_384, derived_secret, sliceNew(zero_key, 48));
+    DEBUG("master_secret");
+    hexDump(master_secret);
+
+    Slice hand_shake_hash = hashPeek(conn->exchange_mem, conn->transcript_hash);
+    DEBUG("hand_shake_hash");
+    hexDump(hand_shake_hash);
+
+    Slice server_application_traffic_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, master_secret, "s ap traffic", hand_shake_hash, 48);
+    DEBUG("server application traffic secret");
+    hexDump(server_application_traffic_secret);
+
+    Slice client_application_traffic_secret = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, master_secret, "c ap traffic", hand_shake_hash, 48);
+    DEBUG("client application traffic secret");
+    hexDump(client_application_traffic_secret);
+
+    Slice server_application_key = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, server_application_traffic_secret, "key", sliceFromStr(""), 32);
+    DEBUG("server application key");
+    hexDump(server_application_key);
+
+    Slice client_application_key = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, client_application_traffic_secret, "key", sliceFromStr(""), 32);
+    DEBUG("client application key");
+    hexDump(client_application_key);
+
+    Slice server_application_iv = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, server_application_traffic_secret, "iv", sliceFromStr(""), 12);
+    DEBUG("server application iv");
+    hexDump(server_application_iv);
+
+    Slice client_application_iv = hkdfExpandLabel(conn->exchange_mem, SHA_2_384, client_application_traffic_secret, "iv", sliceFromStr(""), 12);
+    DEBUG("client application iv");
+    hexDump(client_application_iv);
+
+    //TODO: wait for client finished
 }
 
 static void decodeHandshake(Connection* conn, Slice fragment) {
