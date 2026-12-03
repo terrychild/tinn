@@ -177,6 +177,8 @@ typedef struct {
 // Connection state
 typedef enum {
     START,
+    WAIT,
+    CONNECTED,
 
     RESTART,
     CLOSE,
@@ -245,6 +247,7 @@ static void sendChangeCipherSpec(Connection* conn) {
     serverSend(conn->server, bufAsSlice(buf));
 }
 
+// encrypted records
 static void generateIV(U8 dest[12], U8 source[12], U64 n) {
     memcpy(dest, source, 12);
     for (int i=11; i>=4; i--) {
@@ -783,7 +786,8 @@ static void decodeClientHello(Connection* conn, Slice client_hello, Slice messag
     DEBUG("client application iv");
     hexDump(client_application_iv);
 
-    //TODO: wait for client finished
+    // wait for client finished
+    conn->status = WAIT;
 }
 
 static void decodeHandshake(Connection* conn, Slice fragment) {
@@ -862,7 +866,29 @@ static void decodeRecord(Connection* conn, Slice data) {
     Slice fragment = readSlice(&reader, record.length);
     switch (record.type) {
         case HANDSHAKE:
+            if (conn->status != START) {
+                ERROR("Unexpected handshake message");
+                sendError(conn, UNEXPECTED_MESSAGE);
+                return;
+            }
             decodeHandshake(conn, fragment);
+            return;
+        case CHANGE_CIPHER_SPEC:
+            if ((conn->status != START && conn->status != WAIT) || fragment.length != 1 || fragment.start[0] != 1) {
+                ERROR("Unexpected change cipher spec message");
+                sendError(conn, UNEXPECTED_MESSAGE);
+                return;
+            }
+            DEBUG("TLS Change Cipher Spec");
+            return;
+        case APPLICATION_DATA:
+            if (conn->status == WAIT) {
+                // todo: encrypted handshake messages
+            } else if (conn->status == CONNECTED) {
+                // todo: encrypted application data messages
+            }
+            ERROR("Unexpected application data message");
+            sendError(conn, UNEXPECTED_MESSAGE);
             return;
         case ALERT:
             decodeAlert(conn, fragment);
