@@ -10,24 +10,6 @@
 #include "lib/log.h"
 #include "lib/cli.h"
 
-// children
-Memory* allocateChild(Memory* mem, Size size) {
-    if (!mem->children) {
-        mem->children = poolNew(mem, sizeof(Memory), 8);
-    }
-    Arena* arena = arenaNew(size);
-    Memory* child = poolAdd(mem->children);
-    memoryInit(child, arena);
-    return child;
-}
-void deallocateChild(Memory* mem, Memory* child) {
-    if (mem->children) {
-        if (poolRemove(mem->children, child)) {
-            memoryRelease(child);
-        }
-    }
-}
-
 // files
 MappedFile* allocateFile(Memory* mem, Polling* polling, const char* path) {
     if (!mem->files) {
@@ -76,19 +58,9 @@ Memory* memoryNew(Size size) {
 }
 void memoryInit(Memory* mem, Arena* arena) {
     mem->arena = arena;
-    mem->children = NULL;
     mem->files = NULL;
 }
 void memoryReset(Memory* mem) {
-    // release children
-    if (mem->children) {
-        PoolNode* node = mem->children->first;
-        while (node != NULL) {
-            memoryRelease((Memory*)node->data);
-            node = node->next;
-        }
-    }
-
     // release files
     if (mem->files) {
         PoolNode* node = mem->files->first;
@@ -112,7 +84,6 @@ void memoryReset(Memory* mem) {
         mem->arena->allocated = 0;
     }
 
-    mem->children = NULL;
     mem->files = NULL;
     mem->last_allocation = NULL;
 }
@@ -157,22 +128,6 @@ void scratchRelease(ScratchMemory scratch) {
 }
 
 // debug
-static void debug(Memory* mem, U8 level) {
-    char indent[256];
-    for (U8 i=0; i<level; i++) {
-        indent[i] = ' ';
-    }
-    indent[level] = '\0';
-
-    PRINT(CC_MAGENTA, "%sAllocated: %lu, children: %lu\n", indent, mem->arena->allocated, mem->children ? mem->children->count : 0);
-    if (mem->children) {
-        PoolNode* node = mem->children->first;
-        while (node != NULL) {
-            debug((Memory*)node->data, level+2);
-            node = node->next;
-        }
-    }
-}
 void memoryDebug(Memory* mem) {
-    debug(mem, 0);
+    PRINT(CC_MAGENTA, "Allocated: %lu\n", mem->arena->allocated);
 }

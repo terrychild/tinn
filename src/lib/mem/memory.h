@@ -11,7 +11,6 @@ typedef struct {
 
 struct Memory {
     Arena* arena;
-    Pool* children;
     Pool* files;
     Allocation* last_allocation;
 };
@@ -25,9 +24,6 @@ Memory* memoryNew(Size size);
 void memoryInit(Memory* mem, Arena* arena);
 void memoryReset(Memory* mem);
 void memoryRelease(Memory* mem);
-
-Memory* allocateChild(Memory* mem, Size size);
-void deallocateChild(Memory* mem, Memory* child);
 
 MappedFile* allocateFile(Memory* mem, Polling* polling, const char* path);
 void deallocateFile(Memory* mem, MappedFile* child);

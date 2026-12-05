@@ -35,29 +35,6 @@ void testMemory() {
     expect("clear", mem->arena->allocated, sizeof(Arena) + sizeof(Memory));
     memoryDebug(mem);
 
-    Memory* child = allocateChild(mem, 0);
-    expect("add child (parent allocated)", mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + sizeof(Pool) + sizeof(Allocation) + (8 * (sizeof(PoolNode) + sizeof(Memory))));
-    expect("add child (count)", mem->children->count, 1);
-    expect("add child (child allocated)", child->arena->allocated, sizeof(Arena));
-    memoryDebug(mem);
-
-    allocate(child, 96);
-    expect("add data", child->arena->allocated, sizeof(Arena) + sizeof(Allocation) + 96);
-    memoryDebug(mem);
-
-    deallocateChild(mem, child);
-    expect("remove child (parent allocated)", mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + sizeof(Pool) + sizeof(Allocation) + (8 * (sizeof(PoolNode) + sizeof(Memory))));
-    expect("remove child (count)", mem->children->count, 0);
-    memoryDebug(mem);
-
-    deallocateChild(mem, child);
-    expect("double remove child (count)", mem->children->count, 0);
-    memoryDebug(mem);
-
-    memoryReset(mem);
-    expect("reset", mem->arena->allocated, sizeof(Arena) + sizeof(Memory));
-    memoryDebug(mem);
-
     ScratchMemory scratch1 = scratchMemory(mem);
     allocate(scratch1.mem, 8);
     expect("scratch 1 (allocated)", scratch1.mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + 8);
