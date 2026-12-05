@@ -42,7 +42,7 @@ typedef struct {
 } Response;
 
 typedef struct HttpConnection {
-    ServerOutbound server;
+    IOOutbound server;
     Memory* exchange_mem;
     Array* listeners;
     ConnectionStatus status;
@@ -178,7 +178,7 @@ void httpServerAddDateHeader(HttpConnection* connection, Slice name, time_t seco
 
 void httpServerSend(HttpConnection* connection) {
     connection->status = SEND_HEADER;
-    serverSend(connection->server, generateResponseHeader(connection));
+    ioSend(connection->server, generateResponseHeader(connection));
 }
 
 void httpServerSendRedirect(HttpConnection* connection, Slice location) {
@@ -302,9 +302,9 @@ static void onSent(void* context) {
     Connection* connection = context;
     if (connection->status == SEND_HEADER && connection->response.content_length > 0 && !sliceIsStr(connection->request.method, "HEAD")) {
         connection->status = SEND_CONTENT;
-        serverSend(connection->server, connection->response.content);
+        ioSend(connection->server, connection->response.content);
     } else {
-        serverRead(connection->server, connection->request.header_length + connection->request.content_length);
+        ioRead(connection->server, connection->request.header_length + connection->request.content_length);
 
         memoryReset(connection->exchange_mem);
         connection->status = RECEIVE_HEADER;
@@ -314,7 +314,7 @@ static void onSent(void* context) {
         };
 
         if (sliceIsStr(connection->request.connection, "close")) {
-            serverDisconnect(connection->server);
+            ioDisconnect(connection->server);
         }
     }
 }
@@ -324,7 +324,7 @@ static void onDisconnected(void* context) {
     memoryRelease(connection->exchange_mem);
 }
 
-static ServerInbound onConnect(void* context, ServerOutbound server) {
+static IOInbound onConnect(void* context, IOOutbound server) {
     HttpServer* http_server = context;
 
     Connection* connection = allocate(server.mem, sizeof(Connection));
@@ -334,7 +334,7 @@ static ServerInbound onConnect(void* context, ServerOutbound server) {
     connection->status = RECEIVE_HEADER;
     connection->response.headers = arrayNew(connection->exchange_mem, sizeof(HttpHeader), 32);
 
-    return (ServerInbound) {
+    return (IOInbound) {
         .onReceived = onReceived,
         .onSent = onSent,
         .onDisconnected = onDisconnected,

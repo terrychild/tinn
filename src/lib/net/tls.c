@@ -185,7 +185,7 @@ typedef enum {
 } ConnectionStatus;
 
 typedef struct {
-    ServerOutbound server;
+    IOOutbound server;
     Memory* exchange_mem;
     ConnectionStatus status;
 
@@ -205,7 +205,7 @@ static void sendError(Connection* conn, AlertDescription description) {
     bufAppendBE8(buf, description);
 
     conn->status = CLOSE;
-    serverSend(conn->server, bufAsSlice(buf));
+    ioSend(conn->server, bufAsSlice(buf));
 }
 
 static void sendClose(Connection* conn) {
@@ -217,7 +217,7 @@ static void sendClose(Connection* conn) {
     bufAppendBE8(buf, WARNING);
     bufAppendBE8(buf, CLOSE_NOTIFY);
 
-    serverSend(conn->server, bufAsSlice(buf));
+    ioSend(conn->server, bufAsSlice(buf));
 }
 
 static void decodeAlert(Connection* conn, Slice fragment) {
@@ -244,7 +244,7 @@ static void sendChangeCipherSpec(Connection* conn) {
 
     bufAppendBE8(buf, 1);
 
-    serverSend(conn->server, bufAsSlice(buf));
+    ioSend(conn->server, bufAsSlice(buf));
 }
 
 // encrypted records
@@ -271,7 +271,7 @@ static void sendEncryptedRecord(Connection* conn, Slice plain_text) {
     bufAppend(buf, aes_gcs_encrypt(conn->exchange_mem, conn->handshake.server_key, sliceNew(iv, 12), plain_text, bufAsSlice(buf)));
 
     // send
-    serverSend(conn->server, bufAsSlice(buf));
+    ioSend(conn->server, bufAsSlice(buf));
 }
 
 // server extensions
@@ -427,7 +427,7 @@ static Slice sendServerHello(Connection* conn) {
     bufSetBE16(buf, record_size_offset, buf->length - record_size_offset - 2);
 
     // send
-    serverSend(conn->server, bufAsSlice(buf));
+    ioSend(conn->server, bufAsSlice(buf));
     return slice(buf, 5, -1);
 }
 
@@ -914,7 +914,7 @@ static void onReceived(void* context, Slice data) {
 static void onSent(void* context) {
     Connection* conn = context;
     if (conn->status == CLOSE) {
-        serverDisconnect(conn->server);
+        ioDisconnect(conn->server);
     }
 }
 
@@ -923,13 +923,13 @@ static void onDisconnected(void* context) {
     memoryRelease(conn->exchange_mem);
 }
 
-static ServerInbound onConnect(__attribute__((unused)) void* context, ServerOutbound server) {
+static IOInbound onConnect(__attribute__((unused)) void* context, IOOutbound server) {
     Connection* connection = allocate(server.mem, sizeof(Connection));
     connection->server = server;
     connection->exchange_mem = memoryNew(MiB(100));
     connection->status = START;
 
-    return (ServerInbound) {
+    return (IOInbound) {
         .onReceived = onReceived,
         .onSent = onSent,
         .onDisconnected = onDisconnected,

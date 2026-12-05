@@ -3,21 +3,21 @@
 #include "lib/bytes.h"
 
 typedef struct {
-    ServerOutbound server;
+    IOOutbound server;
 } Connection;
 
 static void echo(void* context, Slice data) {
     Connection* connection = context;
     hexDump(data);
-    serverSend(connection->server, data);
-    serverRead(connection->server, data.length);
+    ioSend(connection->server, data);
+    ioRead(connection->server, data.length);
 }
 
-static ServerInbound onConnect(__attribute__((unused)) void* context, ServerOutbound server) {
+static IOInbound onConnect(__attribute__((unused)) void* context, IOOutbound server) {
     Connection* connection = allocate(server.mem, sizeof(Connection));
     connection->server = server;
 
-    return (ServerInbound) {
+    return (IOInbound) {
         .onReceived = echo,
         .context = connection
     };

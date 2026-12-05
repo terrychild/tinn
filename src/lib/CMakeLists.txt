@@ -17,7 +17,9 @@ add_library(lib
     sys/sockets.c
     sys/polling.c
 
+    net/ioi.c
     net/server.c
+    net/client.c
     net/echo.c
     net/url.c
     net/http.c

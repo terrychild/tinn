@@ -88,3 +88,48 @@ int acceptSocket(int fd, char* text_address) {
 
     return client_socket;
 }
+
+int connectSocket(const char* address, const char* port) {
+    int status;
+
+    struct addrinfo hints;
+    struct addrinfo* addresses;
+    struct addrinfo* address_info;
+
+    int sock;
+
+    // get local address info
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+
+    if ((status = getaddrinfo(address, port, &hints, &addresses)) != 0) {
+        ERROR("gettaddrinfo: %s\n", gai_strerror(status));
+        return -1;
+    }
+
+    // get a socket and connect to it
+    for (address_info = addresses; address_info != NULL; address_info = address_info->ai_next) {
+        if ((sock = socket(address_info->ai_family, address_info->ai_socktype, address_info->ai_protocol)) < 0) {
+            continue;
+        }
+
+        if (connect(sock, address_info->ai_addr, address_info->ai_addrlen) != 0) {
+            close(sock);
+            continue;
+        }
+
+        break;
+    }
+
+    // if address is null nothing bound
+    if (address_info == NULL) {
+        freeaddrinfo(addresses);
+        ERROR("Unable to connect to a socket");
+        return -1;
+    }
+
+    freeaddrinfo(addresses);
+
+    return sock;
+}

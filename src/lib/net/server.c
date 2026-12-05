@@ -9,49 +9,6 @@
 #include "lib/mem/buffer.h"
 #include "lib/log.h"
 
-// Inbound interface
-void serverRecived(ServerInbound interface, Slice data) {
-    if (interface.onReceived) {
-        interface.onReceived(interface.context, data);
-    }
-}
-void serverSent(ServerInbound interface) {
-    if (interface.onSent) {
-        interface.onSent(interface.context);
-    }
-}
-void serverDisconnected(ServerInbound interface) {
-    if (interface.onDisconnected) {
-        interface.onDisconnected(interface.context);
-    }
-}
-
-// Outbound interface
-void serverRead(ServerOutbound interface, Size length) {
-    if (interface.read) {
-        interface.read(interface.context, length);
-    }
-}
-void serverSend(ServerOutbound interface, Slice data) {
-    if (interface.send) {
-        interface.send(interface.context, data);
-    }
-}
-void serverDisconnect(ServerOutbound interface) {
-    if (interface.disconnect) {
-        interface.disconnect(interface.context);
-    }
-}
-
-// Server interface
-bool serverSetListener(ServerInterface interface, ServerConnectedFunc onConnect, void* context) {
-    if (!interface.setListener) {
-        return false;
-    }
-    interface.setListener(interface.context, onConnect, context);
-    return true;
-}
-
 // Server state
 typedef struct {
     Polling* polling;
@@ -68,13 +25,13 @@ typedef struct {
     Server* server;
     Memory* mem;
     Buffer* request;
-    Slice response;
-    ServerInbound interface;
+    Slice response; //TODO: should be an array of slices to support multiple sends
+    IOInbound interface;
 } Connection;
 
 // Connection events
 static void connectionClose(Connection* connection, bool remove_from_pool) {
-    serverDisconnected(connection->interface);
+    ioDisconnected(connection->interface);
     pollingRemove(connection->server->polling, connection->socket);
     memoryRelease(connection->mem);
     close(connection->socket);
@@ -96,10 +53,10 @@ static ssize_t connectionSend(Connection* connection) {
         if ((size_t)sent < connection->response.length) {
             connection->response.start += sent;
             connection->response.length -= sent;
-            pollingEvents(connection->server->polling, connection->socket, POLLOUT);//TODO: make this and add and not a set?
+            pollingEvents(connection->server->polling, connection->socket, POLLOUT);//TODO: make this an add and not a set?
         } else {
             pollingEvents(connection->server->polling, connection->socket, POLLIN);
-            serverSent(connection->interface);
+            ioSent(connection->interface);
         }
     } else {
         ERROR("send error for %s (%d)", connection->address, connection->socket);
@@ -136,7 +93,7 @@ static void onConnectionEvent(struct pollfd* pfd, void* context) {
             if (recvied > 0) {
                 DEBUG("Recived: %ld bytes", recvied);
                 bufConfirmWrite(connection->request, recvied);
-                serverRecived(connection->interface, bufAsSlice(connection->request));
+                ioRecived(connection->interface, bufAsSlice(connection->request));
             } else {
                 if (recvied < 0) {
                     ERROR("recv error from %s (%d)", connection->address, pfd->fd);
@@ -150,6 +107,27 @@ static void onConnectionEvent(struct pollfd* pfd, void* context) {
             }
         }
     }
+}
+
+// Server interface
+bool serverSetListener(ServerInterface interface, ServerConnectedFunc onConnect, void* context) {
+    if (!interface.setListener) {
+        return false;
+    }
+    interface.setListener(interface.context, onConnect, context);
+    return true;
+}
+
+void serverClose(ServerInterface interface) {
+    DEBUG("Close server");
+    Server* server = interface.context;
+    PoolNode* node = server->connections->first;
+    while (node != NULL) {
+        Connection* connection = (Connection*)node->data;
+        connectionClose(connection, false);
+        node = node->next;
+    }
+    pollingRemove(server->polling, server->socket);
 }
 
 // Server events
@@ -170,7 +148,7 @@ static void onServerEvent(struct pollfd* pfd, void* context) {
         connection->mem = memoryNew(server->connection_size);
         connection->request = bufNew(connection->mem, KiB(4));
 
-        connection->interface = server->onConnect(server->context, (ServerOutbound) {
+        connection->interface = server->onConnect(server->context, (IOOutbound) {
             .mem = connection->mem,
             .read = onConnectionRead,
             .send = onConnectionSend,
@@ -185,17 +163,6 @@ static void onServerEvent(struct pollfd* pfd, void* context) {
 
         LOG("Connection from %s (%d) opened", connection->address, connection->socket);
     }
-}
-
-void serverClose(Server* server) {
-    DEBUG("Close server");
-    PoolNode* node = server->connections->first;
-    while (node != NULL) {
-        Connection* connection = (Connection*)node->data;
-        connectionClose(connection, false);
-        node = node->next;
-    }
-    pollingRemove(server->polling, server->socket);
 }
 
 // Server setup
