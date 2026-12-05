@@ -54,15 +54,7 @@ int main(int argc, char* argv[]) {
     }
 
     PRINT(CC_BLUE, "================\n Report\n================\n");
-    PRINT(CC_MAGENTA, "Program memory: ");
-    Memory* mem = programMemory();
-    memoryDebug(mem);
-    PRINT(CC_MAGENTA, "Scratch 1: ");
-    ScratchMemory scratch = scratchMemory(NULL);
-    memoryDebug(scratch.mem);
-    PRINT(CC_MAGENTA, "Scratch 2: ");
-    ScratchMemory scratch2 = scratchMemory(scratch.mem);
-    memoryDebug(scratch2.mem);
+    memoryDebug();
 
     PRINT(CC_BRIGHT_WHITE, "Tests passed: ");
     if (expect_failed > 0) {

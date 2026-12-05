@@ -25,6 +25,4 @@ void* poolAdd(Pool* pool);
 void* poolPush(Pool* pool, const void* item);
 void* poolRemove(Pool* pool, const void* item);
 
-void poolDebug(Pool* pool);
-
 #endif

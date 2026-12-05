@@ -3,32 +3,28 @@
 #include "lib/mem/memory.h"
 #include "lib/mem/align.h"
 #include "lib/mem/arena.h"
-#include "lib/mem/mfile.h"
 #include "lib/mem/pool.h"
 
 #include "lib/macros.h"
 #include "lib/log.h"
 #include "lib/cli.h"
 
-// files
-MappedFile* allocateFile(Memory* mem, Polling* polling, const char* path) {
-    if (!mem->files) {
-        mem->files = poolNew(mem, sizeof(MappedFile), 8);
-    }
-    MappedFile* file = poolAdd(mem->files);
-    if (!mfileOpen(file, polling, path)) {
-        poolRemove(mem->files, file);
-        return NULL;
-    }
-    return file;
-}
-void deallocateFile(Memory* mem, MappedFile* file) {
-    if (mem->files) {
-        if (poolRemove(mem->files, file)) {
-            mfileClose(file);
-        }
-    }
-}
+typedef enum {
+    NORMAL,
+    SCRATCH,
+} MemoryType;
+
+typedef struct {
+    Size size;
+    U8 data[];
+} Allocation;
+
+struct Memory {
+    MemoryType type;
+    Arena* arena;
+    Size start;
+    Allocation* last_allocation;
+};
 
 // normal allocation
 void* allocate(Memory* mem, Size size) {
@@ -57,38 +53,21 @@ Memory* memoryNew(Size size) {
     return mem;
 }
 void memoryInit(Memory* mem, Arena* arena) {
+    mem->type = NORMAL;
     mem->arena = arena;
-    mem->files = NULL;
+    mem->start = arena->allocated;
+    mem->last_allocation = NULL;
 }
 void memoryReset(Memory* mem) {
-    // release files
-    if (mem->files) {
-        PoolNode* node = mem->files->first;
-        while (node != NULL) {
-            memoryRelease((Memory*)node->data);
-            node = node->next;
-        }
-    }
-
-    // reset arena
-    const Size AREAN_SIZE = alignToWord(sizeof(Arena));
-    const Size ALLOCATOR_SIZE = alignToWord(sizeof(Memory));
-
-    if ((U8*)mem->arena == mem->arena->start) {
-        if ((U8*)mem == mem->arena->start + AREAN_SIZE) {
-            mem->arena->allocated = AREAN_SIZE + ALLOCATOR_SIZE;
-        } else {
-            mem->arena->allocated = AREAN_SIZE;
-        }
-    } else {
-        mem->arena->allocated = 0;
-    }
-
-    mem->files = NULL;
+    mem->arena->allocated = mem->start;
     mem->last_allocation = NULL;
 }
 void memoryRelease(Memory* mem) {
-    arenaRelease(mem->arena);
+    if (mem->type == SCRATCH) {
+        mem->arena->allocated = mem->start - sizeof(Memory);
+    } else {
+        arenaRelease(mem->arena);
+    }
 }
 
 // Global memory
@@ -102,32 +81,40 @@ Memory* programMemory() {
     return program_memory;
 }
 
-ScratchMemory scratchMemory(Memory* current) {
+Memory* scratchMemory(Memory* current) {
     Size scratch_count = sizeof(scratch_memory)/sizeof(scratch_memory[0]);
-    if (!scratch_memory[0]) {
-        for (Size i=0; i<scratch_count; i++) {
-            scratch_memory[i] = memoryNew(MiB(512));
-        }
-    }
-
     for (Size i=0; i<scratch_count; i++) {
-        if (scratch_memory[i] != current) {
-            return (ScratchMemory) {
-                .mem = scratch_memory[i],
-                .allocated = scratch_memory[i]->arena->allocated
-            };
+        if (!scratch_memory[i]) {
+            scratch_memory[i] = memoryNew(GiB(1));
+        }
+        if (!current || (current->arena != scratch_memory[i]->arena)) {
+            Memory* mem = arenaAllocate(scratch_memory[i]->arena, sizeof(Memory)).start;
+            mem->type = SCRATCH;
+            mem->arena = scratch_memory[i]->arena;
+            mem->start = scratch_memory[i]->arena->allocated;
+            mem->last_allocation = NULL;
+            return mem;
         }
     }
 
     PANIC("No scratch memory available");
-    return (ScratchMemory) { .mem = NULL, .allocated = 0 }; // unreachable
-}
-
-void scratchRelease(ScratchMemory scratch) {
-    scratch.mem->arena->allocated = scratch.allocated;
+    return NULL; // unreachable
 }
 
 // debug
-void memoryDebug(Memory* mem) {
-    PRINT(CC_MAGENTA, "Allocated: %lu\n", mem->arena->allocated);
+void memoryDebug() {
+    if (!program_memory) {
+        PRINT(CC_MAGENTA, "Program memory: %lu\n", program_memory->arena->allocated);
+    }
+
+    Size scratch_count = sizeof(scratch_memory)/sizeof(scratch_memory[0]);
+    for (Size i=0; i<scratch_count; i++) {
+        if (scratch_memory[i]) {
+            PRINT(CC_MAGENTA, "Scratch memory %lu: %lu\n", i, scratch_memory[i]->arena->allocated);
+        }
+    }
+}
+
+Size memoryAllocated(Memory* mem) {
+    return mem->arena->allocated;
 }

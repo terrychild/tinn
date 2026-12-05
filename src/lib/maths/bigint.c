@@ -157,16 +157,16 @@ static U8 readDecChar(char ch) {
 static BigInt* biSetDecStr(BigInt* bi, const char* dec, Size digits) {
     resize(bi, ((digits * 3.3219) + 63) / 64, true);
 
-    ScratchMemory scratch = scratchMemory(bi->mem);
-    BigInt* ten = biFromInt(scratch.mem, 10);
-    BigInt* unit = biNew(scratch.mem);
+    Memory* scratch = scratchMemory(bi->mem);
+    BigInt* ten = biFromInt(scratch, 10);
+    BigInt* unit = biNew(scratch);
 
     biSetInt(bi, 0);
     for (Size i=0; i<digits; i++) {
-        multiply(scratch.mem, bi, bi, ten);
+        multiply(scratch, bi, bi, ten);
         add(bi, bi, biSetInt(unit, readDecChar(dec[i])));
     }
-    scratchRelease(scratch);
+    memoryRelease(scratch);
 
     return bi;
 }
@@ -299,8 +299,8 @@ Slice biToLESlice(Memory* mem, const BigInt* bi) {
 }
 
 char* biToHexStr(Memory* mem, const BigInt* bi) {
-    ScratchMemory scratch = scratchMemory(mem);
-    Slice hex = biToBESlice(scratch.mem, bi);
+    Memory* scratch = scratchMemory(mem);
+    Slice hex = biToBESlice(scratch, bi);
 
     char* str = allocate(mem, (hex.length * 2) + 3);
     str[0] = '0';
@@ -323,7 +323,7 @@ char* biToHexStr(Memory* mem, const BigInt* bi) {
     }
     str[byte] = '\0';
 
-    scratchRelease(scratch);
+    memoryRelease(scratch);
 
     return str;
 }
@@ -508,50 +508,50 @@ BigInt* biAnd_bbb(BigInt* dest, const BigInt* a, const BigInt* b) {
     return dest;
 }
 BigInt* biAnd_bbi(BigInt* dest, const BigInt* a, I64 b_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    and(dest, a, biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    and(dest, a, biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAnd_bib(BigInt* dest, I64 a_int, const BigInt* b) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    and(dest, biFrom(scratch.mem, a_int), b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    and(dest, biFrom(scratch, a_int), b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAnd_bii(BigInt* dest, I64 a_int, I64 b_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    and(dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    and(dest, biFrom(scratch, a_int), biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biAnd_mbb(Memory* mem, const BigInt* a, const BigInt* b) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
     and(dest, a, b);
-    scratchRelease(scratch);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAnd_mbi(Memory* mem, const BigInt* a, I64 b_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    and(dest, a, biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    and(dest, a, biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAnd_mib(Memory* mem, I64 a_int, const BigInt* b) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    and(dest, biFrom(scratch.mem, a_int), b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    and(dest, biFrom(scratch, a_int), b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAnd_mii(Memory* mem, I64 a_int, I64 b_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    and(dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    and(dest, biFrom(scratch, a_int), biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -572,50 +572,50 @@ BigInt* biOr_bbb(BigInt* dest, const BigInt* a, const BigInt* b) {
     return dest;
 }
 BigInt* biOr_bbi(BigInt* dest, const BigInt* a, I64 b_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    or(dest, a, biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    or(dest, a, biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biOr_bib(BigInt* dest, I64 a_int, const BigInt* b) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    or(dest, biFrom(scratch.mem, a_int), b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    or(dest, biFrom(scratch, a_int), b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biOr_bii(BigInt* dest, I64 a_int, I64 b_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    or(dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    or(dest, biFrom(scratch, a_int), biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biOr_mbb(Memory* mem, const BigInt* a, const BigInt* b) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
     or(dest, a, b);
-    scratchRelease(scratch);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biOr_mbi(Memory* mem, const BigInt* a, I64 b_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    or(dest, a, biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    or(dest, a, biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biOr_mib(Memory* mem, I64 a_int, const BigInt* b) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    or(dest, biFrom(scratch.mem, a_int), b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    or(dest, biFrom(scratch, a_int), b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biOr_mii(Memory* mem, I64 a_int, I64 b_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    or(dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    or(dest, biFrom(scratch, a_int), biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -636,50 +636,50 @@ BigInt* biXor_bbb(BigInt* dest, const BigInt* a, const BigInt* b) {
     return dest;
 }
 BigInt* biXor_bbi(BigInt* dest, const BigInt* a, I64 b_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    xor(dest, a, biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    xor(dest, a, biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biXor_bib(BigInt* dest, I64 a_int, const BigInt* b) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    xor(dest, biFrom(scratch.mem, a_int), b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    xor(dest, biFrom(scratch, a_int), b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biXor_bii(BigInt* dest, I64 a_int, I64 b_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    xor(dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    xor(dest, biFrom(scratch, a_int), biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biXor_mbb(Memory* mem, const BigInt* a, const BigInt* b) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
     xor(dest, a, b);
-    scratchRelease(scratch);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biXor_mbi(Memory* mem, const BigInt* a, I64 b_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    xor(dest, a, biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    xor(dest, a, biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biXor_mib(Memory* mem, I64 a_int, const BigInt* b) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    xor(dest, biFrom(scratch.mem, a_int), b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    xor(dest, biFrom(scratch, a_int), b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biXor_mii(Memory* mem, I64 a_int, I64 b_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    xor(dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    xor(dest, biFrom(scratch, a_int), biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -732,56 +732,56 @@ static void biAdd_impl(Memory* scratch_mem, BigInt* dest, const BigInt* a, const
 }
 
 BigInt* biAdd_bbb(BigInt* dest, const BigInt* a, const BigInt* b, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biAdd_impl(scratch.mem, dest, a, b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biAdd_impl(scratch, dest, a, b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAdd_bbi(BigInt* dest, const BigInt* a, I64 b_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biAdd_impl(scratch.mem, dest, a, biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biAdd_impl(scratch, dest, a, biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAdd_bib(BigInt* dest, I64 a_int, const BigInt* b, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biAdd_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biAdd_impl(scratch, dest, biFrom(scratch, a_int), b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAdd_bii(BigInt* dest, I64 a_int, I64 b_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biAdd_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biAdd_impl(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biAdd_mbb(Memory* mem, const BigInt* a, const BigInt* b, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biAdd_impl(scratch.mem, dest, a, b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biAdd_impl(scratch, dest, a, b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAdd_mbi(Memory* mem, const BigInt* a, I64 b_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biAdd_impl(scratch.mem, dest, a, biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biAdd_impl(scratch, dest, a, biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAdd_mib(Memory* mem, I64 a_int, const BigInt* b, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biAdd_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biAdd_impl(scratch, dest, biFrom(scratch, a_int), b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biAdd_mii(Memory* mem, I64 a_int, I64 b_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biAdd_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biAdd_impl(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -831,56 +831,56 @@ static void biSub_impl(Memory* scratch_mem, BigInt* dest, const BigInt* a, const
 }
 
 BigInt* biSub_bbb(BigInt* dest, const BigInt* a, const BigInt* b, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biSub_impl(scratch.mem, dest, a, b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biSub_impl(scratch, dest, a, b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biSub_bbi(BigInt* dest, const BigInt* a, I64 b_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biSub_impl(scratch.mem, dest, a, biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biSub_impl(scratch, dest, a, biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biSub_bib(BigInt* dest, I64 a_int, const BigInt* b, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biSub_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biSub_impl(scratch, dest, biFrom(scratch, a_int), b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biSub_bii(BigInt* dest, I64 a_int, I64 b_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biSub_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biSub_impl(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biSub_mbb(Memory* mem, const BigInt* a, const BigInt* b, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biSub_impl(scratch.mem, dest, a, b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biSub_impl(scratch, dest, a, b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biSub_mbi(Memory* mem, const BigInt* a, I64 b_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biSub_impl(scratch.mem, dest, a, biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biSub_impl(scratch, dest, a, biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biSub_mib(Memory* mem, I64 a_int, const BigInt* b, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biSub_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biSub_impl(scratch, dest, biFrom(scratch, a_int), b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biSub_mii(Memory* mem, I64 a_int, I64 b_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biSub_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biSub_impl(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -924,56 +924,56 @@ static void biMul_impl(Memory* scratch_mem, BigInt* dest, const BigInt* a, const
 
 
 BigInt* biMul_bbb(BigInt* dest, const BigInt* a, const BigInt* b, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biMul_impl(scratch.mem, dest, a, b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biMul_impl(scratch, dest, a, b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMul_bbi(BigInt* dest, const BigInt* a, I64 b_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biMul_impl(scratch.mem, dest, a, biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biMul_impl(scratch, dest, a, biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMul_bib(BigInt* dest, I64 a_int, const BigInt* b, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biMul_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biMul_impl(scratch, dest, biFrom(scratch, a_int), b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMul_bii(BigInt* dest, I64 a_int, I64 b_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biMul_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biMul_impl(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biMul_mbb(Memory* mem, const BigInt* a, const BigInt* b, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biMul_impl(scratch.mem, dest, a, b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biMul_impl(scratch, dest, a, b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMul_mbi(Memory* mem, const BigInt* a, I64 b_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biMul_impl(scratch.mem, dest, a, biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biMul_impl(scratch, dest, a, biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMul_mib(Memory* mem, I64 a_int, const BigInt* b, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biMul_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biMul_impl(scratch, dest, biFrom(scratch, a_int), b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMul_mii(Memory* mem, I64 a_int, I64 b_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biMul_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biMul_impl(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -1019,56 +1019,56 @@ static void biDiv_impl(Memory* scratch_mem, BigInt* dest, const BigInt* a, const
 }
 
 BigInt* biDiv_bbb(BigInt* dest, const BigInt* a, const BigInt* b, BigInt* r) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biDiv_impl(scratch.mem, dest, a, b, r);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biDiv_impl(scratch, dest, a, b, r);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biDiv_bbi(BigInt* dest, const BigInt* a, I64 b_int, BigInt* r) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biDiv_impl(scratch.mem, dest, a, biFrom(scratch.mem, b_int), r);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biDiv_impl(scratch, dest, a, biFrom(scratch, b_int), r);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biDiv_bib(BigInt* dest, I64 a_int, const BigInt* b, BigInt* r) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biDiv_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), b, r);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biDiv_impl(scratch, dest, biFrom(scratch, a_int), b, r);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biDiv_bii(BigInt* dest, I64 a_int, I64 b_int, BigInt* r) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    biDiv_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), r);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    biDiv_impl(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), r);
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biDiv_mbb(Memory* mem, const BigInt* a, const BigInt* b, BigInt* r) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biDiv_impl(scratch.mem, dest, a, b, r);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biDiv_impl(scratch, dest, a, b, r);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biDiv_mbi(Memory* mem, const BigInt* a, I64 b_int, BigInt* r) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biDiv_impl(scratch.mem, dest, a, biFrom(scratch.mem, b_int), r);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biDiv_impl(scratch, dest, a, biFrom(scratch, b_int), r);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biDiv_mib(Memory* mem, I64 a_int, const BigInt* b, BigInt* r) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biDiv_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), b, r);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biDiv_impl(scratch, dest, biFrom(scratch, a_int), b, r);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biDiv_mii(Memory* mem, I64 a_int, I64 b_int, BigInt* r) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    biDiv_impl(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), r);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    biDiv_impl(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), r);
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -1112,56 +1112,56 @@ void modulus(Memory* scratch_mem, BigInt* r, const BigInt* a, const BigInt* b) {
 }
 
 BigInt* biMod_bbb(BigInt* dest, const BigInt* a, const BigInt* b) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    modulus(scratch.mem, dest, a, b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    modulus(scratch, dest, a, b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMod_bbi(BigInt* dest, const BigInt* a, I64 b_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    modulus(scratch.mem, dest, a, biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    modulus(scratch, dest, a, biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMod_bib(BigInt* dest, I64 a_int, const BigInt* b) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    modulus(scratch.mem, dest, biFrom(scratch.mem, a_int), b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    modulus(scratch, dest, biFrom(scratch, a_int), b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMod_bii(BigInt* dest, I64 a_int, I64 b_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    modulus(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    modulus(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biMod_mbb(Memory* mem, const BigInt* a, const BigInt* b) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    modulus(scratch.mem, dest, a, b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    modulus(scratch, dest, a, b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMod_mbi(Memory* mem, const BigInt* a, I64 b_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    modulus(scratch.mem, dest, a, biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    modulus(scratch, dest, a, biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMod_mib(Memory* mem, I64 a_int, const BigInt* b) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    modulus(scratch.mem, dest, biFrom(scratch.mem, a_int), b);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    modulus(scratch, dest, biFrom(scratch, a_int), b);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMod_mii(Memory* mem, I64 a_int, I64 b_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    modulus(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    modulus(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int));
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -1201,56 +1201,56 @@ static void power(Memory* scratch_mem, BigInt* dest, const BigInt* a, const BigI
 }
 
 BigInt* biPow_bbb(BigInt* dest, const BigInt* a, const BigInt* b, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    power(scratch.mem, dest, a, b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    power(scratch, dest, a, b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biPow_bbi(BigInt* dest, const BigInt* a, I64 b_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    power(scratch.mem, dest, a, biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    power(scratch, dest, a, biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biPow_bib(BigInt* dest, I64 a_int, const BigInt* b, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    power(scratch.mem, dest, biFrom(scratch.mem, a_int), b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    power(scratch, dest, biFrom(scratch, a_int), b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biPow_bii(BigInt* dest, I64 a_int, I64 b_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    power(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    power(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biPow_mbb(Memory* mem, const BigInt* a, const BigInt* b, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    power(scratch.mem, dest, a, b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    power(scratch, dest, a, b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biPow_mbi(Memory* mem, const BigInt* a, I64 b_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    power(scratch.mem, dest, a, biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    power(scratch, dest, a, biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biPow_mib(Memory* mem, I64 a_int, const BigInt* b, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    power(scratch.mem, dest, biFrom(scratch.mem, a_int), b, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    power(scratch, dest, biFrom(scratch, a_int), b, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biPow_mii(Memory* mem, I64 a_int, I64 b_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    power(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, b_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    power(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, b_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 
@@ -1287,55 +1287,55 @@ static void mulInv(Memory* scratch_mem, BigInt* dest, const BigInt* a, const Big
 }
 
 BigInt* biMulInv_bbb(BigInt* dest, const BigInt* a, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    mulInv(scratch.mem, dest, a, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    mulInv(scratch, dest, a, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMulInv_bbi(BigInt* dest, const BigInt* a, I64 mod_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    mulInv(scratch.mem, dest, a, biFrom(scratch.mem, mod_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    mulInv(scratch, dest, a, biFrom(scratch, mod_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMulInv_bib(BigInt* dest, I64 a_int, const BigInt* mod) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    mulInv(scratch.mem, dest, biFrom(scratch.mem, a_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    mulInv(scratch, dest, biFrom(scratch, a_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMulInv_bii(BigInt* dest, I64 a_int, I64 mod_int) {
-    ScratchMemory scratch = scratchMemory(dest->mem);
-    mulInv(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, mod_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(dest->mem);
+    mulInv(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, mod_int));
+    memoryRelease(scratch);
     return dest;
 }
 
 BigInt* biMulInv_mbb(Memory* mem, const BigInt* a, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    mulInv(scratch.mem, dest, a, mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    mulInv(scratch, dest, a, mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMulInv_mbi(Memory* mem, const BigInt* a, I64 mod_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    mulInv(scratch.mem, dest, a, biFrom(scratch.mem, mod_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    mulInv(scratch, dest, a, biFrom(scratch, mod_int));
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMulInv_mib(Memory* mem, I64 a_int, const BigInt* mod) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    mulInv(scratch.mem, dest, biFrom(scratch.mem, a_int), mod);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    mulInv(scratch, dest, biFrom(scratch, a_int), mod);
+    memoryRelease(scratch);
     return dest;
 }
 BigInt* biMulInv_mii(Memory* mem, I64 a_int, I64 mod_int) {
     BigInt* dest = biNew(mem);
-    ScratchMemory scratch = scratchMemory(mem);
-    mulInv(scratch.mem, dest, biFrom(scratch.mem, a_int), biFrom(scratch.mem, mod_int));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    mulInv(scratch, dest, biFrom(scratch, a_int), biFrom(scratch, mod_int));
+    memoryRelease(scratch);
     return dest;
 }

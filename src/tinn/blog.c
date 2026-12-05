@@ -2,14 +2,14 @@
 #include "lib/log.h"
 #include "lib/macros.h"
 #include "lib/mem/memory.h"
-#include "lib/mem/mfile.h"
+#include "lib/mem/mf.h"
 #include "lib/mem/array.h"
 #include "lib/mem/buffer.h"
 #include "lib/mem/slice.h"
 
 static void readPosts(Blog* blog) {
-    blog->mod_date = blog->posts_file->mod_date;
-    Tokeniser lines = sliceTokeniserStr(mfileAsSlice(blog->posts_file), "\n", false);
+    blog->mod_date = mfModDate(blog->posts_file);
+    Tokeniser lines = sliceTokeniserStr(mfAsSlice(blog->posts_file), "\n", false);
     Slice line = nextToken(&lines);
     while (line.start && line.length > 0) {
         Tokeniser fields = sliceTokeniserStr(line, "\t", true);
@@ -25,7 +25,7 @@ static void readPosts(Blog* blog) {
         post->url = slice(temp_path, 1, -1);
 
         bufAppend(temp_path, "/.post.html");
-        post->content = allocateFile(blog->mem, blog->polling, bufAsStr(temp_path));
+        post->content = mapFile(blog->mem, blog->polling, bufAsStr(temp_path));
 
         line = nextToken(&lines);
     }
@@ -37,19 +37,19 @@ Blog* blogNew(Memory* mem, Polling* polling) {
     blog->polling = polling;
     blog->posts = arrayNew(blog->mem, sizeof(BlogPost), 32);
 
-    blog->posts_file = allocateFile(blog->mem, polling, "./blog/.posts.dat");
+    blog->posts_file = mapFile(blog->mem, polling, "./blog/.posts.dat");
     if (!blog->posts_file) {
         return NULL;
     }
     readPosts(blog);
 
-    blog->header1 = allocateFile(blog->mem, polling, "./blog/.header1.html");
-    blog->header2 = allocateFile(blog->mem, polling, "./blog/.header2.html");
-    blog->footer = allocateFile(blog->mem, polling, "./blog/.footer.html");
+    blog->header1 = mapFile(blog->mem, polling, "./blog/.header1.html");
+    blog->header2 = mapFile(blog->mem, polling, "./blog/.header2.html");
+    blog->footer = mapFile(blog->mem, polling, "./blog/.footer.html");
     if (!blog->header1 || !blog->header2 || !blog->footer) {
-        deallocateFile(blog->mem, blog->header1);
-        deallocateFile(blog->mem, blog->header2);
-        deallocateFile(blog->mem, blog->footer);
+        unmapFile(blog->header1);
+        unmapFile(blog->header2);
+        unmapFile(blog->footer);
         return NULL;
     }
 
@@ -80,13 +80,13 @@ static time_t maxTime(time_t a, time_t b) {
 static time_t modDate(Blog* blog, bool posts) {
     time_t mod_date = blog->mod_date;
 
-    mod_date = maxTime(mod_date, blog->header1->mod_date);
-    mod_date = maxTime(mod_date, blog->header2->mod_date);
-    mod_date = maxTime(mod_date, blog->footer->mod_date);
+    mod_date = maxTime(mod_date, mfModDate(blog->header1));
+    mod_date = maxTime(mod_date, mfModDate(blog->header2));
+    mod_date = maxTime(mod_date, mfModDate(blog->footer));
 
     if (posts) {
         for (Size i=0; i<blog->posts->count; i++) {
-            mod_date = maxTime(mod_date, ((BlogPost*)arrayGet(blog->posts, i))->content->mod_date);
+            mod_date = maxTime(mod_date, mfModDate(((BlogPost*)arrayGet(blog->posts, i))->content));
         }
     }
 
@@ -97,9 +97,9 @@ bool blogContent(Memory* exchange_mem, HttpConnection* connection, HttpServerReq
     Blog* blog = context;
 
     // check for changes
-    if (blog->mod_date < blog->posts_file->mod_date) {
+    if (blog->mod_date < mfModDate(blog->posts_file)) {
         for (Size i=0; i<blog->posts->count; i++) {
-            deallocateFile(blog->mem, ((BlogPost*)arrayGet(blog->posts, i))->content);
+            unmapFile(((BlogPost*)arrayGet(blog->posts, i))->content);
         }
         arrayReset(blog->posts);
         readPosts(blog);
@@ -234,7 +234,7 @@ bool blogContent(Memory* exchange_mem, HttpConnection* connection, HttpServerReq
                     LOG("Blog: Serving /blog/%.*s", post->dir.length, post->dir.start);
 
                     // check modified date
-                    const time_t mod_date = maxTime(modDate(blog, false), post->content->mod_date);
+                    const time_t mod_date = maxTime(modDate(blog, false), mfModDate(post->content));
                     if (request->if_modified_since > 0 && request->if_modified_since >= mod_date) {
                         DEBUG("Blog: Use cached version");
                         httpServerSendNotModified(connection);

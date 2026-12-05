@@ -7,8 +7,8 @@
 
 void testSlice() {
     PRINT(CC_BLUE, "================\n Slice tests\n================\n");
-    ScratchMemory scratch = scratchMemory(NULL);
-    Memory* mem = scratch.mem;
+    Memory* scratch = scratchMemory(NULL);
+    Memory* mem = scratch;
 
     U8 bytes[] = {0xf0, 0xe1, 0xd2, 0xc3, 0xb4, 0xa5, 0x96, 0x87};
     Slice from_bytes = sliceNew(bytes, 8);
@@ -20,5 +20,5 @@ void testSlice() {
     from_hex = sliceFromHex(mem, str);
     expect("from and to hex", sliceToHex(mem, from_hex), str);
 
-    scratchRelease(scratch);
+    memoryRelease(scratch);
 }

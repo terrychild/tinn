@@ -24,17 +24,17 @@ BigInt* x25519PublicKey(Memory* mem, const BigInt* private_key) {
     if (curve == NULL) {
         initCurve();
     }
-    ScratchMemory scratch = scratchMemory(mem);
-    BigInt* x = mcPublicKey(mem, curve, clamp(biFrom(scratch.mem, private_key)));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    BigInt* x = mcPublicKey(mem, curve, clamp(biFrom(scratch, private_key)));
+    memoryRelease(scratch);
     return x;
 }
 BigInt* x25519(Memory* mem, const BigInt* scaler, const BigInt* point) {
     if (curve == NULL) {
         initCurve();
     }
-    ScratchMemory scratch = scratchMemory(mem);
-    BigInt* x = biFrom(mem, mc(scratch.mem, curve, clamp(biFrom(scratch.mem, scaler)), point));
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    BigInt* x = biFrom(mem, mc(scratch, curve, clamp(biFrom(scratch, scaler)), point));
+    memoryRelease(scratch);
     return x;
 }

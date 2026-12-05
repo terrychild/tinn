@@ -5,7 +5,7 @@
 #include "lib/mem/memory.h"
 #include "lib/mem/buffer.h"
 #include "lib/mem/arena.h"
-#include "lib/mem/mfile.h"
+#include "lib/mem/mf.h"
 #include "lib/bytes.h"
 #include "lib/log.h"
 
@@ -75,7 +75,7 @@ void bufAppendSlice(Buffer* buf, const Slice slice) {
 }
 void bufAppendMappedFile(Buffer* buf, const MappedFile* file) {
     if (file) {
-        bufAppendBytes(buf, file->start, file->length);
+        bufAppendSlice(buf, mfAsSlice(file));
     }
 }
 void bufAppendStr(Buffer* buf, const char* format, ...) {

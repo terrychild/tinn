@@ -306,12 +306,12 @@ Slice aes_gcs_encrypt(Memory* mem, Slice key, Slice iv, Slice plain_text, Slice 
         compute_sbox();
     }
 
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
 
     Size initial_key_words = key.length / 4;
     Size rounds = initial_key_words + 6;
     Size total_key_words = (rounds + 1) * 4;
-    U8* expanded_key = expand_key(scratch.mem, key.start, initial_key_words, total_key_words);
+    U8* expanded_key = expand_key(scratch, key.start, initial_key_words, total_key_words);
 
     U8 block[16];
     U8 hash[16] = {};
@@ -360,7 +360,7 @@ Slice aes_gcs_encrypt(Memory* mem, Slice key, Slice iv, Slice plain_text, Slice 
     // add tag to output
     bufAppend(cipher_text, tag, 16);
 
-    scratchRelease(scratch);
+    memoryRelease(scratch);
 
     return bufAsSlice(cipher_text);
 }

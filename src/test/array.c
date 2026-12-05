@@ -8,19 +8,36 @@
 #include "lib/mem/array.h"
 #include "lib/mem/arena.h"
 
+typedef enum {
+    NORMAL,
+    SCRATCH,
+} MemoryType;
+
+typedef struct {
+    Size size;
+    U8 data[];
+} Allocation;
+
+struct Memory {
+    MemoryType type;
+    Arena* arena;
+    Size start;
+    Allocation* last_allocation;
+};
+
 void testArray() {
     PRINT(CC_BLUE, "================\n Array tests\n================\n");
-    ScratchMemory scratch = scratchMemory(NULL);
-    Memory* mem = scratch.mem;
+    Memory* scratch = scratchMemory(NULL);
+    Memory* mem = scratch;
 
     Array* array = arrayNew(mem, 1, 10);
     expect("allocated capacity (10 * U8)", array->capacity, 10);
-    expect("arena size", mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + alignToWord(10 * sizeof(U8)));
+    expect("arena size", mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Memory) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + alignToWord(10 * sizeof(U8)));
 
     array = arrayNew(mem, sizeof(U64), 4);
     expect("allocated capacity (4 * U64)", array->capacity, 4);
     expect("empty", array->count, 0);
-    expect("arena size", mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + alignToWord(10 * sizeof(U8)) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + (4 * sizeof(U64)));
+    expect("arena size", mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Memory) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + alignToWord(10 * sizeof(U8)) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + (4 * sizeof(U64)));
 
     U64 nums[10] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
     arrayPush(array, &nums[0]);
@@ -46,7 +63,7 @@ void testArray() {
     arrayPush(array, &nums[8]);
     expect("added nine", array->count, 9);
     expect("capacity after nine", array->capacity, 16);
-    expect("arena size", mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + alignToWord(10 * sizeof(U8)) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + (16 * sizeof(U64)));
+    expect("arena size", mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Memory) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + alignToWord(10 * sizeof(U8)) + sizeof(Allocation) + sizeof(Array) + sizeof(Allocation) + (16 * sizeof(U64)));
 
     expect("get 4", *((U64*)arrayGet(array, 4)), nums[4]);
     expect("get 8", *((U64*)arrayGet(array, 8)), nums[8]);
@@ -77,6 +94,6 @@ void testArray() {
     arraySet(array, 1, &nums[1]);
     expect("set 1", *((U64*)arrayGet(array, 1)), nums[1]);
 
-    memoryDebug(mem);
-    scratchRelease(scratch);
+    memoryDebug();
+    memoryRelease(scratch);
 }

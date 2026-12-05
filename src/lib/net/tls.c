@@ -16,11 +16,11 @@
 #include "lib/maths/bigint.h"
 
 static Slice hkdfExpandLabel(Memory* mem, HashAlgorithm hash_algorithm, const Slice secret, const char* label, const Slice context, Size length) {
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
 
     Size label_length = 6 + strlen(label);
 
-    Buffer* buf = bufNew(scratch.mem, 3 + label_length + context.length);
+    Buffer* buf = bufNew(scratch, 3 + label_length + context.length);
     bufAppendBE16(buf, length);
     bufAppendBE8(buf, label_length);
     bufAppend(buf, "tls13 %s", label);
@@ -29,15 +29,15 @@ static Slice hkdfExpandLabel(Memory* mem, HashAlgorithm hash_algorithm, const Sl
 
     Slice key_material = hkdfExpand(mem, hash_algorithm, secret, bufAsSlice(buf), length);
 
-    scratchRelease(scratch);
+    memoryRelease(scratch);
 
     return key_material;
 }
 
 static Slice deriveSecret(Memory* mem, HashAlgorithm hash_algorithm, const Slice secret, const char* label, const Slice messages) {
-    ScratchMemory scratch = scratchMemory(mem);
-    Slice new_secret = hkdfExpandLabel(mem, hash_algorithm, secret, label, hash(scratch.mem, hash_algorithm, messages), hashes[hash_algorithm].length);
-    scratchRelease(scratch);
+    Memory* scratch = scratchMemory(mem);
+    Slice new_secret = hkdfExpandLabel(mem, hash_algorithm, secret, label, hash(scratch, hash_algorithm, messages), hashes[hash_algorithm].length);
+    memoryRelease(scratch);
     return new_secret;
 }
 

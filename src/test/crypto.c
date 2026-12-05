@@ -15,8 +15,8 @@
 
 void testCrypto() {
     PRINT(CC_BLUE, "================\n Crypto tests\n================\n");
-    ScratchMemory scratch = scratchMemory(NULL);
-    Memory* mem = scratch.mem;
+    Memory* scratch = scratchMemory(NULL);
+    Memory* mem = scratch;
 
     EllipticCurve* ec = ecNew(mem, "2", "2", "17", "5", "1");
     EllipticCurvePoint* point = ecPoint(mem, ec, biFromInt(mem, 2));
@@ -158,6 +158,6 @@ void testCrypto() {
     cipher_text = aes_gcs_encrypt(mem, sliceFromHex(mem, "feffe9928665731c6d6a8f9467308308"), sliceFromHex(mem, "cafebabefacedbaddecaf888"), sliceFromHex(mem, "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39"), sliceFromHex(mem, "feedfacedeadbeeffeedfacedeadbeefabaddad2"));
     expect("AES-GCM test case 4", cipher_text, sliceFromHex(mem, "42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e0915bc94fbc3221a5db94fae95ae7121a47"));
 
-    memoryDebug(mem);
-    scratchRelease(scratch);
+    memoryDebug();
+    memoryRelease(scratch);
 }

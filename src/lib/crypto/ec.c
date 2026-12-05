@@ -38,11 +38,11 @@ static EllipticCurvePoint* add(Memory* mem, const EllipticCurve* ec, const Ellip
     }
 
     EllipticCurvePoint* point = newPoint(mem);
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
 
-    if (biCmp(p->x, q->x)!=0 || !biIsZero(biAdd(scratch.mem, p->y, q->y, ec->p))) {
-        BigInt* s = biNew(scratch.mem);
-        BigInt* demoninator = biNew(scratch.mem);
+    if (biCmp(p->x, q->x)!=0 || !biIsZero(biAdd(scratch, p->y, q->y, ec->p))) {
+        BigInt* s = biNew(scratch);
+        BigInt* demoninator = biNew(scratch);
         if (biCmp(p->x, q->x)==0 && biCmp(p->y, q->y)==0) {
             // double: s = ((3 * p.x * p.x) + e.a) * inverse(2 * p.y, e.p);
             biPow(s, p->x, 2, ec->p);
@@ -72,23 +72,23 @@ static EllipticCurvePoint* add(Memory* mem, const EllipticCurve* ec, const Ellip
         biSub(point->y, point->y, p->y, ec->p);
     }
 
-    scratchRelease(scratch);
+    memoryRelease(scratch);
     return point;
 }
 
 static EllipticCurvePoint* mul(Memory* mem, const EllipticCurve* ec, const EllipticCurvePoint* p, BigInt* n) {
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
 
-    EllipticCurvePoint* t = clonePoint(scratch.mem, p);
+    EllipticCurvePoint* t = clonePoint(scratch, p);
     for (Size bit = n->length - 1; bit-- > 0; ) {
-        t = add(scratch.mem, ec, t, t);
+        t = add(scratch, ec, t, t);
         if (biBit(n, bit)) {
-            t = add(scratch.mem, ec, t, p);
+            t = add(scratch, ec, t, p);
         }
     }
 
     EllipticCurvePoint* point = clonePoint(mem, t);
-    scratchRelease(scratch);
+    memoryRelease(scratch);
     return point;
 }
 

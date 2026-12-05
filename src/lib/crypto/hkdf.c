@@ -9,10 +9,10 @@ Slice hkdfExtract(Memory* mem, HashAlgorithm hash, Slice salt, Slice ikm) {
 }
 
 Slice hkdfExpand(Memory* mem, HashAlgorithm hash, Slice prk, Slice info, Size length) {
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
 
     Buffer* okm = bufNew(mem, length);
-    Buffer* message = bufNew(scratch.mem, hashes[hash].length + info.length + 1);
+    Buffer* message = bufNew(scratch, hashes[hash].length + info.length + 1);
     Slice temp = sliceEmpty();
     for (U8 i=0; okm->length < length && i<255; i++) {
         bufReset(message);
@@ -24,6 +24,6 @@ Slice hkdfExpand(Memory* mem, HashAlgorithm hash, Slice prk, Slice info, Size le
         bufAppend(okm, temp);
     }
 
-    scratchRelease(scratch);
+    memoryRelease(scratch);
     return slice(okm, 0, length);
 }

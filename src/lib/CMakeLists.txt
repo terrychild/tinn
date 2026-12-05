@@ -6,7 +6,7 @@ add_library(lib
 
     mem/align.c
     mem/arena.c
-    mem/mfile.c
+    mem/mf.c
     mem/memory.c
     mem/array.c
     mem/pool.c

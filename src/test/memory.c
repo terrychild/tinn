@@ -5,7 +5,23 @@
 #include "lib/cli.h"
 #include "lib/mem/memory.h"
 #include "lib/mem/arena.h"
-#include "lib/mem/pool.h"
+
+typedef enum {
+    NORMAL,
+    SCRATCH,
+} MemoryType;
+
+typedef struct {
+    Size size;
+    U8 data[];
+} Allocation;
+
+struct Memory {
+    MemoryType type;
+    Arena* arena;
+    Size start;
+    Allocation* last_allocation;
+};
 
 void testMemory() {
     PRINT(CC_BLUE, "================\n Memory tests\n================\n");
@@ -14,7 +30,7 @@ void testMemory() {
     expect("size", mem->arena->size, GiB(1));
     expect("committed", mem->arena->committed, KiB(4));
     expect("allocated", mem->arena->allocated, sizeof(Arena) + sizeof(Memory));
-    memoryDebug(mem);
+    memoryDebug();
 
     U64* some_data = allocate(mem, 8);
     *some_data = 14;
@@ -33,25 +49,25 @@ void testMemory() {
 
     memoryReset(mem);
     expect("clear", mem->arena->allocated, sizeof(Arena) + sizeof(Memory));
-    memoryDebug(mem);
+    memoryDebug();
 
-    ScratchMemory scratch1 = scratchMemory(mem);
-    allocate(scratch1.mem, 8);
-    expect("scratch 1 (allocated)", scratch1.mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + 8);
+    Memory* scratch1 = scratchMemory(mem);
+    allocate(scratch1, 8);
+    expect("scratch 1 (allocated)", scratch1->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Memory) + sizeof(Allocation) + 8);
 
-    ScratchMemory scratch2 = scratchMemory(scratch1.mem);
-    allocate(scratch2.mem, 16);
-    expect("scratch 2 (allocated)", scratch2.mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + 16);
-    expectDiff("scratch 1 != scratch 2", scratch1.mem, scratch2.mem);
+    Memory* scratch2 = scratchMemory(scratch1);
+    allocate(scratch2, 16);
+    expect("scratch 2 (allocated)", scratch2->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Memory) + sizeof(Allocation) + 16);
+    expectDiff("scratch 1 != scratch 2", scratch1->arena, scratch2->arena);
 
-    ScratchMemory scratch3 = scratchMemory(scratch2.mem);
-    allocate(scratch3.mem, 40);
-    expect("scratch 3 (allocated)", scratch3.mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + 8 + sizeof(Allocation) + 40);
-    expect("scratch 1 == scratch 3", scratch1.mem, scratch3.mem);
-    expect("scratch 1 (allocated)", scratch1.mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + 8 + sizeof(Allocation) + 40);
+    Memory* scratch3 = scratchMemory(scratch2);
+    allocate(scratch3, 40);
+    expect("scratch 3 (allocated)", scratch3->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Memory) + sizeof(Memory) + sizeof(Allocation) + 8 + sizeof(Allocation) + 40);
+    expect("scratch 1 == scratch 3", scratch1->arena, scratch3->arena);
+    expect("scratch 1 (allocated)", scratch1->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Memory) + sizeof(Allocation) + 8 + sizeof(Memory) + sizeof(Allocation) + 40);
 
-    scratchRelease(scratch3);
-    expect("scratch 1 (allocated)", scratch1.mem->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Allocation) + 8);
-    scratchRelease(scratch2);
-    scratchRelease(scratch1);
+    memoryRelease(scratch3);
+    expect("scratch 1 (allocated)", scratch1->arena->allocated, sizeof(Arena) + sizeof(Memory) + sizeof(Memory) + sizeof(Allocation) + 8);
+    memoryRelease(scratch2);
+    memoryRelease(scratch1);
 }

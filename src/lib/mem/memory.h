@@ -4,37 +4,18 @@
 #include "lib/types.h"
 #include "lib/sys/polling.h"
 
-typedef struct {
-    Size size;
-    U8 data[];
-} Allocation;
-
-struct Memory {
-    Arena* arena;
-    Pool* files;
-    Allocation* last_allocation;
-};
-
-typedef struct {
-    Memory* mem;
-    Size allocated;
-} ScratchMemory;
-
 Memory* memoryNew(Size size);
 void memoryInit(Memory* mem, Arena* arena);
 void memoryReset(Memory* mem);
 void memoryRelease(Memory* mem);
 
-MappedFile* allocateFile(Memory* mem, Polling* polling, const char* path);
-void deallocateFile(Memory* mem, MappedFile* child);
-
 void* allocate(Memory* mem, Size size);
 void* reallocate(Memory* mem, void* original, Size size);
 
 Memory* programMemory();
-ScratchMemory scratchMemory(Memory* current);
-void scratchRelease(ScratchMemory scratch);
+Memory* scratchMemory(Memory* current);
 
-void memoryDebug(Memory* mem);
+void memoryDebug();
+Size memoryAllocated(Memory* mem);
 
 #endif

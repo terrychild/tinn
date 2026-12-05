@@ -51,9 +51,9 @@ static void end(Sha* context) {
     if (length_bytes == 8) {
         toBE64(context->block + context->block_length - length_bytes, context->total_bytes * 8);
     } else {
-        ScratchMemory scratch = scratchMemory(NULL);
-        toBE128(context->block + context->block_length - length_bytes, biMul(scratch.mem, context->total_bytes, 8));
-        scratchRelease(scratch);
+        Memory* scratch = scratchMemory(NULL);
+        toBE128(context->block + context->block_length - length_bytes, biMul(scratch, context->total_bytes, 8));
+        memoryRelease(scratch);
     }
     context->compression(context->hash, context->block);
 }
@@ -355,15 +355,15 @@ static void setContext(Memory* mem, Sha* context, HashAlgorithm algorithm) {
 }
 
 Slice sha(Memory* mem, HashAlgorithm algorithm, const Slice source) {
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
 
     Sha context;
-    setContext(scratch.mem, &context, algorithm);
+    setContext(scratch, &context, algorithm);
     add(&context, source);
     end(&context);
     Slice rv = context.word_size == 4 ? export_32(mem, &context) : export_64(mem, &context);
 
-    scratchRelease(scratch);
+    memoryRelease(scratch);
     return rv;
 }
 
@@ -381,7 +381,7 @@ Slice shaEnd(Memory* mem, Sha* context) {
     return context->word_size == 4 ? export_32(mem, context) : export_64(mem, context);
 }
 Slice shaPeek(Memory* mem, Sha* context) {
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
 
     Sha copy = *context;
     copy.hash = allocate(mem, copy.word_size * copy.word_count);
@@ -391,6 +391,6 @@ Slice shaPeek(Memory* mem, Sha* context) {
     end(&copy);
     Slice rv = copy.word_size == 4 ? export_32(mem, &copy) : export_64(mem, &copy);
 
-    scratchRelease(scratch);
+    memoryRelease(scratch);
     return rv;
 }

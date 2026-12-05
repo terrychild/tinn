@@ -58,29 +58,29 @@ static void add(Memory* scratch_mem, ProjectedPoint* r, const ProjectedPoint* r1
 }
 
 static BigInt* mul(Memory* mem, const MontgomeryCurve* mc, const BigInt* scalar, const BigInt* point) {
-    ScratchMemory scratch = scratchMemory(mem);
+    Memory* scratch = scratchMemory(mem);
 
     ProjectedPoint r0 = {
-        .x = biFrom(scratch.mem, point),
-        .z = biFrom(scratch.mem, 1)
+        .x = biFrom(scratch, point),
+        .z = biFrom(scratch, 1)
     };
     ProjectedPoint r1 = {
-        .x = biNew(scratch.mem),
-        .z = biNew(scratch.mem)
+        .x = biNew(scratch),
+        .z = biNew(scratch)
     };
-    dbl(scratch.mem, &r1, &r0, mc->a24, mc->p);
+    dbl(scratch, &r1, &r0, mc->a24, mc->p);
     for (Size bit = scalar->length - 1; bit-- > 0; ) {
         if (biBit(scalar, bit) == 0) {
-            add(scratch.mem, &r1, &r0, &r1, point, mc->p);
-            dbl(scratch.mem, &r0, &r0, mc->a24, mc->p);
+            add(scratch, &r1, &r0, &r1, point, mc->p);
+            dbl(scratch, &r0, &r0, mc->a24, mc->p);
         } else {
-            add(scratch.mem, &r0, &r0, &r1, point, mc->p);
-            dbl(scratch.mem, &r1, &r1, mc->a24, mc->p);
+            add(scratch, &r0, &r0, &r1, point, mc->p);
+            dbl(scratch, &r1, &r1, mc->a24, mc->p);
         }
     }
 
-    BigInt* x = biMod(biMul(biFrom(mem, r0.x), biMulInv(scratch.mem, r0.z, mc->p)), mc->p);
-    scratchRelease(scratch);
+    BigInt* x = biMod(biMul(biFrom(mem, r0.x), biMulInv(scratch, r0.z, mc->p)), mc->p);
+    memoryRelease(scratch);
     return x;
 }
 

@@ -88,33 +88,3 @@ void* poolRemove(Pool* pool, const void* item) {
     }
     return NULL;
 }
-
-void poolDebug(Pool* pool) {
-    PRINT(CC_YELLOW, "Pool:\n");
-
-    PRINT(CC_YELLOW, "  Free: ");
-    PoolNode* node = pool->free;
-    int count = 0;
-    while (node != NULL && count<32) {
-        PRINT(CC_YELLOW, "%lu; ", ((U8*)node) - pool->mem->arena->start);
-        node = node->next;
-        count++;
-    }
-    PRINT(CC_YELLOW, "NULL\n");
-    if (count == 32) {
-        PRINT(CC_RED, "over 32\n");
-    }
-
-    PRINT(CC_YELLOW, "  Used: ");
-    node = pool->first;
-    count = 0;
-    while (node != NULL && count<32) {
-        PRINT(CC_YELLOW, "%lu; ", ((U8*)node) - pool->mem->arena->start);
-        node = node->next;
-        count++;
-    }
-    if (count == 32) {
-        PRINT(CC_RED, "over 32\n");
-    }
-    PRINT(CC_YELLOW, "NULL\n");
-}

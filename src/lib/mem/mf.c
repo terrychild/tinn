@@ -1,15 +1,25 @@
-//#include <stdio.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "lib/mem/mfile.h"
+#include "lib/mem/mf.h"
 #include "lib/mem/align.h"
+#include "lib/mem/memory.h"
 #include "lib/mem/slice.h"
 #include "lib/log.h"
 
-static bool mapFile(MappedFile* file, bool update) {
+struct MappedFile {
+    Polling* polling;
+    const char* path;
+    int wd;
+    time_t mod_date;
+    Size size;
+    Size length;
+    U8* start;
+};
+
+static bool map(MappedFile* file, bool update) {
     int fd = open(file->path, O_RDONLY);
     if (fd == -1) {
         ERROR("Unable to open file \"%s\"", file->path);
@@ -60,31 +70,32 @@ static bool mapFile(MappedFile* file, bool update) {
     return true;
 }
 
-static void updateFile(void* context){
+static void update(void* context){
     MappedFile* file = context;
-    mapFile(file, true);
+    map(file, true);
 }
 
-bool mfileOpen(MappedFile* file, Polling* polling, const char* path) {
+MappedFile* mapFile(Memory* mem, Polling* polling, const char* path) {
+    MappedFile* file = allocate(mem, sizeof(MappedFile));
     file->polling = polling;
     file->path = path;
 
-    if (!mapFile(file, false)) {
-        return false;
+    if (!map(file, false)) {
+        return NULL;
     }
 
     file->wd = pollingMonitorFile(polling, path, (PollingFileCallback) {
-        .func = updateFile,
+        .func = update,
         .context = file
     });
     if (file->wd < 0) {
-        return false;
+        return NULL;
     }
 
-    return true;
+    return file;
 }
 
-void mfileClose(MappedFile* file) {
+void unmapFile(MappedFile* file) {
     if (file) {
         pollingUnmonitorFile(file->polling, file->wd);
         if (file->start) {
@@ -95,7 +106,15 @@ void mfileClose(MappedFile* file) {
     }
 }
 
-Slice mfileAsSlice(MappedFile* file) {
+time_t mfModDate(MappedFile* file) {
+    if (file) {
+        return file->mod_date;
+    } else {
+        return 0;
+    }
+}
+
+Slice mfAsSlice(MappedFile* file) {
     if (file && file->start) {
         return (Slice) {
             .length = file->length,

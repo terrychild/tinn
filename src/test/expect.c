@@ -53,21 +53,21 @@ void expectBool(const char* name, bool value, bool expected) {
 }
 
 void expectBigInt(const char* name, BigInt* value, BigInt* expected) {
-    ScratchMemory scratch = scratchMemory(NULL);
+    Memory* scratch = scratchMemory(NULL);
     if (biCmp(value, expected)==0) {
         PRINT(CC_GREEN, "Passed");
         PRINT(CC_BRIGHT_WHITE, ": %s:\n", name);
-        hexDump(biToBESlice(scratch.mem, expected));
+        hexDump(biToBESlice(scratch, expected));
         expect_passed++;
     } else {
         PRINT(CC_BRIGHT_RED, "Failed");
         PRINT(CC_BRIGHT_WHITE, ": %s, expected:\n", name);
-        hexDump(biToBESlice(scratch.mem, expected));
+        hexDump(biToBESlice(scratch, expected));
         PRINT(CC_BRIGHT_WHITE, "got:\n");
-        hexDump(biToBESlice(scratch.mem, value));
+        hexDump(biToBESlice(scratch, value));
         expect_failed++;
     }
-    scratchRelease(scratch);
+    memoryRelease(scratch);
 }
 
 void expectVoidPtr(const char* name, const void* value, const void* expected) {

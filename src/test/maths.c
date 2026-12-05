@@ -11,8 +11,8 @@
 
 void testMaths() {
     PRINT(CC_BLUE, "================\n Maths tests\n================\n");
-    ScratchMemory scratch = scratchMemory(NULL);
-    Memory* mem = scratch.mem;
+    Memory* scratch = scratchMemory(NULL);
+    Memory* mem = scratch;
 
     BigInt* bi = biFromInt(mem, 14);
 
@@ -93,6 +93,6 @@ void testMaths() {
     expect("rotate right 4", rotr32(rotate, 4), 0x10000001);
     expect("rotate right 8", rotr32(rotate, 8), 0x11000000);
 
-    memoryDebug(mem);
-    scratchRelease(scratch);
+    memoryDebug();
+    memoryRelease(scratch);
 }
